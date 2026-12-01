@@ -26,6 +26,8 @@ export default function TutorPage() {
   const [image, setImage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** What they typed, when it wasn't a problem: offer a lesson on it instead. */
+  const [lessonOffer, setLessonOffer] = useState<string | null>(null);
   const [recent, setRecent] = useState<SavedSession[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const before = useRef("");
@@ -48,11 +50,13 @@ export default function TutorPage() {
   async function start(pick = false) {
     setBusy(true);
     setError(null);
+    setLessonOffer(null);
     try {
       const s = await startSession({ subject, grade, ...(pick ? {} : { text, ...(image ? { image } : {}) }) });
       setLocation(`/tutor/${s.id}`);
     } catch (e) {
       setError((e as Error).message);
+      if ((e as { code?: string }).code === "not_problem" && text.trim()) setLessonOffer(text.trim().slice(0, 100));
       setBusy(false);
     }
   }
@@ -158,6 +162,14 @@ export default function TutorPage() {
           </div>
           {busy && <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">Getting your problem ready. The tutor is working it out first so it can help you…</p>}
           {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+          {lessonOffer && (
+            <p className="mt-2 text-sm">
+              Want to learn about it instead?{" "}
+              <Link href={`/topics?topic=${encodeURIComponent(lessonOffer)}`} className="font-medium text-primary underline underline-offset-4">
+                Get a lesson on "{lessonOffer}"
+              </Link>
+            </p>
+          )}
           <p className="mt-4 text-xs text-muted-foreground">Please don't type your name, school or other personal details. Photos are read once and not kept.</p>
         </div>
 

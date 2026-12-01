@@ -40,11 +40,10 @@ export function registerKidTutorRoutes(app: Express): void {
 
     const plan = await makePlan({ subject, grade, text, image, skill });
     if (!plan) {
-      return res.status(422).json({
-        message: text.trim() || image
-          ? "I couldn't work out a problem from that. Try typing the question, or tap \"Pick one for me\"."
-          : "I couldn't get a problem ready just now. Please try again.",
-      });
+      // "notProblem": the page offers a lesson on what they typed instead.
+      return text.trim() || image
+        ? res.status(422).json({ code: "not_problem", message: `That doesn't look like ${subject === "math" ? "a math problem" : subject === "reading" ? "something to read" : "a writing task"}. Type the question from your homework, or tap "Pick one for me".` })
+        : res.status(422).json({ message: "I couldn't get a problem ready just now. Please try again." });
     }
     const messages: TutorMessage[] = [{ role: "tutor", text: plan.opening }];
     const id = await createSession({ subject, grade, plan, state: newState(), messages });

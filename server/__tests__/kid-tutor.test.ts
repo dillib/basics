@@ -161,6 +161,13 @@ describe('kid tutor API', () => {
     expect((await post('/api/kid-tutor', { subject: 'math', grade: 2, image: 'data:text/html;base64,AAAA' })).status).toBe(422);
   });
 
+  it('says when the text isn\'t a problem for this subject, so the page can offer a lesson', async () => {
+    makePlan.mockResolvedValue(null);
+    const res = await post('/api/kid-tutor', { subject: 'math', grade: 3, text: 'agent harness' });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: 'not_problem', message: expect.stringMatching(/math problem/) });
+  });
+
   it('blocks unsafe start text before any model call', async () => {
     checkRequest.mockResolvedValue({ allowed: false, category: 'hate', message: 'no' });
     const res = await post('/api/kid-tutor', { subject: 'reading', grade: 4, text: 'something bad' });
