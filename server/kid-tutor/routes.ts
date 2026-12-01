@@ -1,0 +1,85 @@
+import express, { type Express, type Request, type Response } from "express";
+import { checkRequest, lint } from "../safety";
+import { kidTutorLimiter, kidTutorStartLimiter } from "../security";
+import { KID_TUTOR_LIMITS, isGrade, isSubject, type TutorMessage } from "@shared/kid-tutor";
+import { makePlan } from "./plan";
+import { newState, nextState, tutorTurn } from "./turn";
+import { createSession, getSession, saveTurn, toClient } from "./store";
+
+const EXPIRED = "This tutoring session has ended or doesn't exist.";
+const IMAGE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const KEEP_OUT = "I can only help with schoolwork. What are you working on in math, reading or writing?";
+
+/** Express 4 doesn't catch async errors: without this a failed request hangs. */
+const safe = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response) => {
+  fn(req, res).catch((err) => {
+    console.error("[KidTutor] request failed:", (err as Error)?.message);
+    if (!res.headersSent) res.status(500).json({ message: "Something went wrong. Please try again." });
+  });
+};
+
+/** Anything a child types: word lists, then the kid-level model check. */
+async function blocked(text: string): Promise<boolean> {
+  const found = lint(text);
+  if (found.explicit.length || found.profanity.length) return true;
+  return !(await checkRequest(text.slice(0, 2000), { level: "kid", kind: "tutor" })).allowed;
+}
+
+export function registerKidTutorRoutes(app: Express): void {
+  // One optional homework photo (shrunk in the browser). It's read once to
+  // make the plan and never stored.
+  app.post("/api/kid-tutor", express.json({ limit: "4mb" }), kidTutorStartLimiter, safe(async (req, res) => {
+    const { subject, grade } = req.body ?? {};
+    if (!isSubject(subject)) return res.status(422).json({ message: "Pick math, reading or writing." });
+    if (!isGrade(grade)) return res.status(422).json({ message: "Pick a grade." });
+    const text = typeof req.body?.text === "string" ? req.body.text.slice(0, KID_TUTOR_LIMITS.startChars) : "";
+    const skill = typeof req.body?.skill === "string" ? req.body.skill.slice(0, 80) : undefined;
+    const image = typeof req.body?.image === "string" ? req.body.image : undefined;
+    if (image && !IMAGE.test(image)) return res.status(422).json({ message: "That photo couldn't be read. Try a PNG or JPG." });
+    if ((text.trim() && await blocked(text)) || (skill && await blocked(skill))) return res.status(422).json({ message: KEEP_OUT });
+
+    const plan = await makePlan({ subject, grade, text, image, skill });
+    if (!plan) {
+      return res.status(422).json({
+        message: text.trim() || image
+          ? "I couldn't work out a problem from that. Try typing the question, or tap \"Pick one for me\"."
+          : "I couldn't get a problem ready just now. Please try again.",
+      });
+    }
+    const messages: TutorMessage[] = [{ role: "tutor", text: plan.opening }];
+    const id = await createSession({ subject, grade, plan, state: newState(), messages });
+    res.json(toClient({ id, subject, grade, plan, state: newState(), messages }));
+  }));
+
+  app.get("/api/kid-tutor/:id", safe(async (req, res) => {
+    const s = await getSession(String(req.params.id).slice(0, 40));
+    if (!s) return res.status(404).json({ message: EXPIRED });
+    res.json(toClient(s));
+  }));
+
+  app.post("/api/kid-tutor/:id/message", kidTutorLimiter, safe(async (req, res) => {
+    const s = await getSession(String(req.params.id).slice(0, 40));
+    if (!s) return res.status(404).json({ message: EXPIRED });
+    const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, KID_TUTOR_LIMITS.messageChars) : "";
+    if (!text) return res.status(422).json({ message: "Type or say something first." });
+    if (s.state.done) return res.status(409).json({ message: "You finished this one! Start another to keep going." });
+    if (s.state.turns >= KID_TUTOR_LIMITS.turns) return res.status(409).json({ message: "That's a long session! Take a break, then start a new one." });
+
+    const child: TutorMessage = { role: "child", text };
+    let reply: TutorMessage;
+    let state = s.state;
+    if (await blocked(text)) {
+      reply = { role: "tutor", text: "Let's keep our chat about the problem. Where were we?" };
+      state = { ...state, turns: state.turns + 1 };
+    } else {
+      const out = await tutorTurn(s.subject, s.grade, s.plan, s.state, s.messages, text);
+      reply = { role: "tutor", text: out.say };
+      state = nextState(s.state, s.plan, out);
+    }
+    const messages = [...s.messages, child, reply];
+    if (!(await saveTurn(s.id, s.state.turns, state, messages))) {
+      return res.status(409).json({ message: "Hold on, I'm still answering your last message." });
+    }
+    res.json(toClient({ ...s, state, messages }));
+  }));
+}

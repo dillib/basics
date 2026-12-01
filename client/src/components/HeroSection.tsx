@@ -111,6 +111,7 @@ export default function HeroSection({
             <div role="tablist" aria-label="What do you want to do?" className="mb-3 inline-flex rounded-full border bg-card/80 p-1 text-sm">
               <span role="tab" aria-selected="true" className="rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground">Learn a topic</span>
               <Link href="/test-prep" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Prep for a test</Link>
+              <Link href="/tutor" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Tutor for kids</Link>
             </div>
             <ProgressiveSearch />
           </motion.div>

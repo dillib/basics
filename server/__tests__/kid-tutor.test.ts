@@ -1,0 +1,188 @@
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
+import express from 'express';
+import http from 'http';
+import type { AddressInfo } from 'net';
+import type { StoredSession } from '../kid-tutor/store';
+import type { TutorPlan } from '../kid-tutor/plan';
+import { parsePlan } from '../kid-tutor/plan';
+import { leaksAnswer, newState, nextState, numbersIn, buildPrompt } from '../kid-tutor/turn';
+import { toClient } from '../kid-tutor/store';
+
+const PLAN: TutorPlan = {
+  title: 'Stickers left',
+  problem: 'Sam has 23 stickers and gives away 8. How many are left?',
+  skill: 'two-digit subtraction with regrouping',
+  steps: [
+    { goal: 'Decide whether to add or subtract', expect: 'subtract' },
+    { goal: 'Subtract the ones by regrouping', expect: '13 - 8 = 5' },
+    { goal: 'Finish: how many left', expect: '15' },
+  ],
+  answer: '15 stickers',
+  misconceptions: ['adds instead of subtracting', 'subtracts 3 - 8 as 5'],
+  opening: 'Let\'s figure this out together. Is Sam getting more stickers or fewer?',
+};
+
+describe('kid tutor: plan parsing', () => {
+  it('accepts a well-formed plan and clips it', () => {
+    const p = parsePlan({ usable: true, ...PLAN, steps: [...PLAN.steps, ...PLAN.steps, ...PLAN.steps] });
+    expect(p?.title).toBe('Stickers left');
+    expect(p?.steps).toHaveLength(6);
+  });
+  it('rejects unusable or empty plans', () => {
+    expect(parsePlan({ ...PLAN, usable: false })).toBeNull();
+    expect(parsePlan({ ...PLAN, usable: true, steps: [] })).toBeNull();
+    expect(parsePlan({ ...PLAN, usable: true, opening: '' })).toBeNull();
+    expect(parsePlan(null)).toBeNull();
+  });
+});
+
+describe('kid tutor: answer-leak guard', () => {
+  it('reads numbers out of text', () => {
+    expect(numbersIn('1,200 apples, 3.5 kg and 1/2 cup')).toEqual(['1200', '3.5', '1/2']);
+  });
+  it('blocks a reply that gives the final answer away', () => {
+    expect(leaksAnswer('So the answer is 15!', PLAN, newState(), ['I think we subtract'])).toBe(true);
+  });
+  it('blocks the current step\'s result too', () => {
+    const state = { ...newState(), step: 1 };
+    expect(leaksAnswer('13 take away 8 is 5, right?', PLAN, state, [])).toBe(true);
+  });
+  it('allows numbers from the problem itself', () => {
+    expect(leaksAnswer('Sam starts with 23 and gives away 8. What do we do?', PLAN, newState(), [])).toBe(false);
+  });
+  it('allows repeating what the child said', () => {
+    expect(leaksAnswer('Yes, 15 is right!', PLAN, { ...newState(), step: 2 }, ['15'])).toBe(false);
+  });
+  it('allows a worked step after three misses (bottom-out hint)', () => {
+    expect(leaksAnswer('Here is how: 13 - 8 = 5.', PLAN, { ...newState(), step: 1, struggle: 3 }, [])).toBe(false);
+  });
+});
+
+describe('kid tutor: state', () => {
+  const out = (o: Partial<{ result: any; advance: boolean; recap: string }>) => ({ say: 'ok', result: 'correct' as const, advance: false, recap: '', ...o });
+  it('counts misses on a step and resets them on advance', () => {
+    let s = nextState(newState(), PLAN, out({ result: 'incorrect' }));
+    s = nextState(s, PLAN, out({ result: 'stuck' }));
+    expect(s.struggle).toBe(2);
+    s = nextState(s, PLAN, out({ advance: true }));
+    expect(s).toMatchObject({ step: 1, struggle: 0, turns: 3, done: false });
+  });
+  it('off-topic messages are not counted as misses', () => {
+    expect(nextState(newState(), PLAN, out({ result: 'off_topic' })).struggle).toBe(0);
+  });
+  it('finishes after the last step with a recap', () => {
+    const s = nextState({ ...newState(), step: 2 }, PLAN, out({ advance: true, recap: 'Practised subtraction.' }));
+    expect(s).toMatchObject({ done: true, recap: 'Practised subtraction.' });
+  });
+  it('the prompt marks the current step and the hint rule', () => {
+    const p = buildPrompt('math', 2, PLAN, { ...newState(), step: 1, struggle: 2 }, [], '12');
+    expect(p).toContain('2. Subtract the ones by regrouping -> expect: 13 - 8 = 5   <== CURRENT STEP');
+    expect(p).toContain('Two misses');
+    expect(p).toContain('1-2 very short sentences');
+  });
+});
+
+describe('kid tutor: what the browser sees', () => {
+  it('never includes the plan\'s answer or step results', () => {
+    const c = toClient({ id: 'x', subject: 'math', grade: 2, plan: PLAN, state: newState(), messages: [{ role: 'tutor', text: PLAN.opening }] });
+    const json = JSON.stringify(c);
+    expect(json).not.toContain('15 stickers');
+    expect(json).not.toContain('13 - 8');
+    expect(json).not.toContain('misconception');
+    expect(c).toMatchObject({ steps: 3, stepsDone: 0, status: 'active', turnsLeft: 40 });
+  });
+});
+
+// -- API ---------------------------------------------------------------------
+
+const sessions = new Map<string, StoredSession>();
+vi.mock('../kid-tutor/store', async (orig) => {
+  const real = await orig<typeof import('../kid-tutor/store')>();
+  return {
+    ...real,
+    createSession: vi.fn(async (s: Omit<StoredSession, 'id'>) => { const id = `s${sessions.size + 1}`; sessions.set(id, { id, ...structuredClone(s) }); return id; }),
+    getSession: vi.fn(async (id: string) => structuredClone(sessions.get(id) ?? null)),
+    saveTurn: vi.fn(async (id: string, expected: number, state: any, messages: any) => {
+      const s = sessions.get(id);
+      if (!s || s.state.turns !== expected) return false;
+      sessions.set(id, { ...s, state, messages });
+      return true;
+    }),
+  };
+});
+const makePlan = vi.fn();
+const tutorTurn = vi.fn();
+const checkRequest = vi.fn();
+vi.mock('../kid-tutor/plan', async (orig) => ({ ...(await orig<typeof import('../kid-tutor/plan')>()), makePlan: (...a: unknown[]) => makePlan(...a) }));
+vi.mock('../kid-tutor/turn', async (orig) => ({ ...(await orig<typeof import('../kid-tutor/turn')>()), tutorTurn: (...a: unknown[]) => tutorTurn(...a) }));
+vi.mock('../safety', async (orig) => ({ ...(await orig<typeof import('../safety')>()), checkRequest: (...a: unknown[]) => checkRequest(...a) }));
+
+import { registerKidTutorRoutes } from '../kid-tutor/routes';
+
+let base = '';
+let server: http.Server;
+beforeAll(async () => {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+  registerKidTutorRoutes(app);
+  server = http.createServer(app);
+  await new Promise<void>((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => new Promise<void>((r) => server.close(() => r())));
+beforeEach(() => {
+  sessions.clear();
+  makePlan.mockReset().mockResolvedValue(PLAN);
+  tutorTurn.mockReset();
+  checkRequest.mockReset().mockResolvedValue({ allowed: true });
+});
+
+const post = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+describe('kid tutor API', () => {
+  it('starts a session with the opening message and no answers', async () => {
+    const res = await post('/api/kid-tutor', { subject: 'math', grade: 2, text: 'Sam has 23 stickers...' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.messages).toEqual([{ role: 'tutor', text: PLAN.opening }]);
+    expect(JSON.stringify(body)).not.toContain('15 stickers');
+    expect(checkRequest).toHaveBeenCalledWith(expect.any(String), { level: 'kid', kind: 'tutor' });
+  });
+
+  it('validates subject, grade and photo', async () => {
+    expect((await post('/api/kid-tutor', { subject: 'chemistry', grade: 2 })).status).toBe(422);
+    expect((await post('/api/kid-tutor', { subject: 'math', grade: 12 })).status).toBe(422);
+    expect((await post('/api/kid-tutor', { subject: 'math', grade: 2, image: 'data:text/html;base64,AAAA' })).status).toBe(422);
+  });
+
+  it('blocks unsafe start text before any model call', async () => {
+    checkRequest.mockResolvedValue({ allowed: false, category: 'hate', message: 'no' });
+    const res = await post('/api/kid-tutor', { subject: 'reading', grade: 4, text: 'something bad' });
+    expect(res.status).toBe(422);
+    expect(makePlan).not.toHaveBeenCalled();
+  });
+
+  it('runs a turn and moves the step on', async () => {
+    const { id } = await (await post('/api/kid-tutor', { subject: 'math', grade: 2 })).json();
+    tutorTurn.mockResolvedValue({ say: 'Yes! Fewer, so we subtract. What is 13 take away 8?', result: 'correct', advance: true, recap: '' });
+    const res = await post(`/api/kid-tutor/${id}/message`, { text: 'fewer, take away' });
+    const body = await res.json();
+    expect(body.stepsDone).toBe(1);
+    expect(body.messages.map((m: any) => m.role)).toEqual(['tutor', 'child', 'tutor']);
+  });
+
+  it('answers a blocked message without calling the model', async () => {
+    const { id } = await (await post('/api/kid-tutor', { subject: 'math', grade: 2 })).json();
+    checkRequest.mockResolvedValue({ allowed: false, category: 'crude', message: 'no' });
+    const body = await (await post(`/api/kid-tutor/${id}/message`, { text: 'rude stuff' })).json();
+    expect(tutorTurn).not.toHaveBeenCalled();
+    expect(body.messages.at(-1).text).toMatch(/keep our chat about the problem/);
+  });
+
+  it('refuses messages after the session is done, and for unknown sessions', async () => {
+    const { id } = await (await post('/api/kid-tutor', { subject: 'math', grade: 2 })).json();
+    sessions.get(id)!.state.done = true;
+    expect((await post(`/api/kid-tutor/${id}/message`, { text: 'hi' })).status).toBe(409);
+    expect((await fetch(`${base}/api/kid-tutor/nope`)).status).toBe(404);
+  });
+});

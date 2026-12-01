@@ -99,6 +99,21 @@ async function migrate() {
       );
       CREATE INDEX IF NOT EXISTS test_prep_sets_created ON test_prep_sets(created_at);
 
+      -- Kid tutor sessions (server/kid-tutor): no accounts; the random id is
+      -- the access key. The plan (solution, answers) never goes to the client.
+      -- Nothing identifying is stored; rows are deleted after 30 days.
+      CREATE TABLE IF NOT EXISTS kid_tutor_sessions (
+        id TEXT PRIMARY KEY,
+        subject VARCHAR(16) NOT NULL,
+        grade SMALLINT NOT NULL,
+        plan JSONB NOT NULL,
+        state JSONB NOT NULL,
+        messages JSONB NOT NULL DEFAULT '[]',
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        updated_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS kid_tutor_sessions_created ON kid_tutor_sessions(created_at);
+
       -- Search intake outcomes per day (server/intake.ts): the Jev before/after
       -- number -- how often a search ends on an existing lesson vs. new vs. clarified.
       CREATE TABLE IF NOT EXISTS search_intake_daily (

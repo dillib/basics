@@ -6,7 +6,7 @@ import { isBlocked } from "./moderation";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
-  renderContactSnapshot, renderTestPrepSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
+  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
   type LessonLink,
 } from "./seo";
 
@@ -92,14 +92,14 @@ export function serveStatic(app: Express) {
         let body = injectMeta(indexHtml, pageMeta);
         if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
         if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured));
-        const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot } as Record<string, () => string>)[pathname];
+        const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) body = injectContent(body, staticSnapshot());
         cacheable(res);
         return html(res, 200, body);
       }
 
       if (isNoindexPath(pathname)) {
-        const title = pathname.startsWith("/test-prep/") ? "Your study set | BasicsTutor" : "BasicsTutor";
+        const title = pathname.startsWith("/test-prep/") ? "Your study set | BasicsTutor" : pathname.startsWith("/tutor/") ? "Tutor | BasicsTutor" : "BasicsTutor";
         return html(res, 200, injectMeta(indexHtml, { title, description: "", url: `${base}${pathname}`, robots: "noindex" }));
       }
 

@@ -37,6 +37,7 @@ import { verifyUnsubscribe } from "./email-unsubscribe";
 import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
 import { registerTestPrepRoutes } from "./test-prep/routes";
+import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
 import { aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt } from "./seo";
@@ -141,6 +142,9 @@ export async function registerRoutes(
 
   // -- TEST PREP (server/test-prep): paste questions, learn the concepts --
   registerTestPrepRoutes(app);
+
+  // -- KID TUTOR (server/kid-tutor): one-on-one reading, writing and math, K-8 --
+  registerKidTutorRoutes(app);
 
   // -- STRIPE WEBHOOK --
   app.post('/api/stripe/webhook', async (req: StripeWebhookRequest, res) => {
@@ -304,7 +308,7 @@ export async function registerRoutes(
   app.get('/sitemap.xml', async (req, res) => {
     try {
       const base = publicBaseUrl(req);
-      const staticPaths = ['/', '/topics', '/test-prep', '/why', '/about', '/help', '/pricing', '/support', '/contact', '/terms', '/privacy'];
+      const staticPaths = ['/', '/topics', '/tutor', '/test-prep', '/why', '/about', '/help', '/pricing', '/support', '/contact', '/terms', '/privacy'];
       const entries: { loc: string; lastmod?: Date | null }[] = staticPaths.map((p) => ({
         loc: `${base}${p}`,
       }));

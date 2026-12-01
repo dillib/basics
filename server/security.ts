@@ -160,6 +160,22 @@ export const testPrepEditLimiter = rateLimit({
   ...sharedOptions,
 });
 
+/** Kid tutor (/tutor): new problems. Each one is a planning call (the model solves it). */
+export const kidTutorStartLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: parseInt(process.env.KID_TUTOR_START_RATE_LIMIT_PER_HOUR || "30", 10),
+  message: { message: "That's a lot of problems this hour! Take a break and come back soon." },
+  ...sharedOptions,
+});
+
+/** Kid tutor chat turns (one small model call each, ~$0.001). Kids send many short messages. */
+export const kidTutorLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: parseInt(process.env.KID_TUTOR_RATE_LIMIT_PER_HOUR || "200", 10),
+  message: { message: "We've talked a lot this hour! Take a break and come back soon." },
+  ...sharedOptions,
+});
+
 /** Limiter for AI Tutor messages — each one is a Gemini call, so this is the
  * expensive endpoint; session lookup/creation itself is plain DB IO and
  * covered by the general apiLimiter instead. */

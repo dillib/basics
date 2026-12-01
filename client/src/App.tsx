@@ -26,6 +26,8 @@ const WhyPage = lazy(() => import("@/pages/WhyPage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
 const TestPrepPage = lazy(() => import("@/pages/TestPrepPage"));
 const StudySet = lazy(() => import("@/components/test-prep/StudySet"));
+const TutorPage = lazy(() => import("@/pages/TutorPage"));
+const TutorSession = lazy(() => import("@/components/kid-tutor/TutorSession"));
 import NotFound from "@/pages/not-found";
 import { SnapshotOr, consumeSnapshot } from "@/lib/ssrSnapshot";
 
@@ -54,6 +56,8 @@ function Router() {
       <Route path="/about" component={AboutPage} />
       <Route path="/test-prep" component={TestPrepPage} />
       <Route path="/test-prep/:id" component={StudySet} />
+      <Route path="/tutor" component={TutorPage} />
+      <Route path="/tutor/:id" component={TutorSession} />
       <Route component={NotFound} />
     </Switch>
     </Suspense>

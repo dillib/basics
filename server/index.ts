@@ -132,7 +132,12 @@ app.use((req, res, next) => {
         const purge = () => import("./test-prep/store")
           .then(({ purgeExpired }) => purgeExpired())
           .then((n) => { if (n) log(`[TestPrep] purged ${n} expired set(s)`); })
-          .catch((err) => console.warn("[TestPrep] purge failed:", err?.message));
+          .catch((err) => console.warn("[TestPrep] purge failed:", err?.message))
+          // Kid tutor sessions too (server/kid-tutor/store.ts).
+          .then(() => import("./kid-tutor/store"))
+          .then(({ purgeExpiredSessions }) => purgeExpiredSessions())
+          .then((n) => { if (n) log(`[KidTutor] purged ${n} expired session(s)`); })
+          .catch((err) => console.warn("[KidTutor] purge failed:", err?.message));
         purge();
         setInterval(purge, 24 * 60 * 60 * 1000).unref();
       }

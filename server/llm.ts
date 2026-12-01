@@ -16,7 +16,8 @@ import { recordSpend } from "./ai-spend";
 export type Provider = "mercury" | "gemini";
 export type LlmTask =
   | "clarify" | "quick_preview" | "source_check"
-  | "test_prep_parse" | "test_prep_group" | "test_prep_prepare" | "test_prep_verify" | "test_prep_grade";
+  | "test_prep_parse" | "test_prep_group" | "test_prep_prepare" | "test_prep_verify" | "test_prep_grade"
+  | "kid_tutor_plan" | "kid_tutor_turn";
 
 const ROUTES: Record<LlmTask, Provider[]> = {
   clarify: ["mercury", "gemini"],
@@ -31,6 +32,10 @@ const ROUTES: Record<LlmTask, Provider[]> = {
   test_prep_group: ["mercury", "gemini"],
   test_prep_verify: ["mercury", "gemini"],
   test_prep_grade: ["mercury", "gemini"],
+  // Kid tutor (server/kid-tutor): Gemini solves the problem (thinking on for
+  // maths, reads photos) and speaks to the child with strict safety filters.
+  kid_tutor_plan: ["gemini"],
+  kid_tutor_turn: ["gemini"],
 };
 
 export const MERCURY_MODEL = process.env.INCEPTION_MODEL || "mercury-2.5";

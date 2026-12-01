@@ -327,6 +327,10 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   "/pricing": { title: "Pricing: Free During Early Access | BasicsTutor", description: "BasicsTutor is free while it's early. No credit card needed to start learning." },
   "/terms": { title: "Terms of Service | BasicsTutor", description: "The plain-language terms for using BasicsTutor." },
   "/privacy": { title: "Privacy Policy | BasicsTutor", description: "What BasicsTutor collects, why, and the choices you have." },
+  "/tutor": {
+    title: "Free AI Tutor for Kids: Math, Reading, Writing | BasicsTutor",
+    description: "A patient one-on-one tutor for kids K-8. It asks questions and gives hints so your child works it out, never just the answer. No sign-up.",
+  },
   "/test-prep": {
     title: "Test Prep Help: Learn the Concepts | BasicsTutor",
     description: "Paste your homework or test questions, images too. Learn the concepts behind them, try each one with hints, and see answers after you try.",
@@ -338,9 +342,11 @@ export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/suc
 
 /** A student's study set: private (unguessable link), never indexed. */
 const STUDY_SET = /^\/test-prep\/[A-Za-z0-9_-]+$/;
+/** A child's tutoring session: private, never indexed. */
+const TUTOR_SESSION = /^\/tutor\/[A-Za-z0-9_-]+$/;
 
 export function isNoindexPath(path: string): boolean {
-  return NOINDEX_PATHS.includes(path) || STUDY_SET.test(path);
+  return NOINDEX_PATHS.includes(path) || STUDY_SET.test(path) || TUTOR_SESSION.test(path);
 }
 
 /** Every client route; anything else is a real 404 (not a soft-404 200). */
@@ -474,6 +480,17 @@ export function renderTestPrepSnapshot(): string {
     </ul>`);
 }
 
+export function renderTutorSnapshot(): string {
+  return page("A tutor that helps your child work it out.",
+    "One-on-one help with math, reading and writing for kindergarten to grade 8. The tutor asks questions and gives hints one step at a time, so your child does the thinking. Free, no sign-up.",
+    `    <ul class="list-disc pl-5 space-y-1">
+      <li><strong>Math.</strong> Type or photograph a homework problem. The tutor solves it privately first, then guides your child step by step and checks each step.</li>
+      <li><strong>Reading.</strong> A short passage at your child's level, with questions that build from finding details to the main idea. Younger readers can read aloud.</li>
+      <li><strong>Writing.</strong> Plan, draft and revise. Your child writes every word; the tutor gives sentence starters and one thing to improve at a time.</li>
+      <li><strong>Safe for kids.</strong> No accounts, no names, no photos kept. Every message is checked, and sessions are deleted after 30 days.</li>
+    </ul>`);
+}
+
 /** llms.txt: a plain map of the site for AI assistants (llmstxt.org). */
 export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
   const sections = byField(lessons)
@@ -485,6 +502,7 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 
 - [Topic Library](${baseUrl}/topics): every lesson, grouped by field
 - [The Method](${baseUrl}/why): how BasicsTutor teaches
+- [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 
 ${sections}
 `;
