@@ -33,6 +33,8 @@ export interface TurnOutput {
   result: StepResult;
   /** The current step is complete. */
   advance: boolean;
+  /** Steps (1-based) the child has now correctly completed overall, e.g. by jumping ahead; 0 = no change. */
+  reached: number;
   recap: string;
 }
 
@@ -43,10 +45,11 @@ const SCHEMA = {
     properties: {
       result: { type: "string", enum: ["correct", "partly", "incorrect", "stuck", "off_topic"] },
       advance: { type: "boolean" },
+      reached: { type: "integer" },
       say: { type: "string" },
       recap: { type: "string" },
     },
-    required: ["result", "advance", "say", "recap"],
+    required: ["result", "advance", "reached", "say", "recap"],
     additionalProperties: false,
   },
 };
@@ -92,6 +95,8 @@ CHILD (new message): ${message}
 How to teach:
 - Judge the new message against the CURRENT STEP's expected result: "result" = correct / partly / incorrect / stuck ("I don't know", "help", gives up) / off_topic.
 - "advance" = true only if the current step is now done (correct, or you just showed it worked out after 3+ misses and they followed it).
+- Children skip ahead. If the message correctly does a LATER step, or gives the right final answer, count it: "reached" = the number of the last step they have now correctly done (e.g. the right final answer = ${plan.steps.length}), and don't make them go back to earlier steps. If they gave the right final answer, briefly ask how they got it only if you can't tell they understood; otherwise finish. "reached" = 0 if nothing past the current step.
+- Never repeat your previous message or ask the same question the same way twice. If they aren't following, change approach: a smaller question, a simpler example, or a choice between two options.
 - ${SUBJECT_TURN_RULES[subject]}
 - If correct: say specifically what they did right (the strategy, not "you're so smart"), then ask the question that starts the next step. Sometimes, instead, ask "how did you work that out?" first.
 - If not correct: never say "wrong" or "no". Stay warm and curious ("Let's check that together"). Follow the hint rule above.
@@ -99,8 +104,8 @@ How to teach:
 - If they sound upset or frustrated: acknowledge it in a few words, remind them mistakes help us learn, offer a smaller step. If they say they are hurt, unsafe or being hurt, tell them kindly to tell a parent, teacher or another grown-up they trust right away, and say nothing else about it.
 - Never ask for their name, age, school, where they live or any personal detail. If they share one, don't repeat it.
 - Never give the final answer before they reach it themselves. Never do the whole problem for them.
-- "say": ${grade <= 2 ? "1-2 very short sentences" : "at most 3 short sentences"}, plain text, no markdown, no emoji, exactly ONE question at the end (unless finished).
-- If "advance" is true on the LAST step: the child finished. "say" celebrates what they did specifically and asks no question. "recap" = 2-3 sentences FOR A PARENT: what the child practised, where they needed help (if anywhere), and one thing to practise next. Otherwise "recap" = "".${extra ? `\n\n${extra}` : ""}`;
+- "say": ${grade <= 2 ? "1-2 very short sentences" : "at most 3 short sentences (count them; cut praise and recaps first)"}, plain text, no markdown, no emoji, exactly ONE question at the end (unless finished).
+- If the child has now finished (advance on the LAST step, or "reached" = ${plan.steps.length}): "say" celebrates what they did specifically and asks no question. "recap" = 2-3 sentences FOR A PARENT: what the child practised, where they needed help (if anywhere), and one thing to practise next. Otherwise "recap" = "".${extra ? `\n\n${extra}` : ""}`;
 }
 
 /** Numbers in a string ("1,200" -> "1200"; "3.5"; "1/2"). */
@@ -133,9 +138,14 @@ function parseTurn(v: unknown): TurnOutput | null {
     say: r.say.trim().slice(0, 700),
     result: results.includes(r.result as StepResult) ? (r.result as StepResult) : "partly",
     advance: r.advance === true,
+    reached: typeof r.reached === "number" && Number.isFinite(r.reached) ? Math.max(0, Math.floor(r.reached)) : 0,
     recap: typeof r.recap === "string" ? r.recap.trim().slice(0, 800) : "",
   };
 }
+
+/** This reply completes the whole problem. */
+const finishes = (out: TurnOutput, plan: TutorPlan, state: TutorState) =>
+  Math.max(state.step + (out.advance ? 1 : 0), Math.min(out.reached, plan.steps.length)) >= plan.steps.length;
 
 const FALLBACK = "Hmm, I lost my place for a second. Can you tell me what you tried for this step?";
 
@@ -152,22 +162,24 @@ export async function tutorTurn(subject: Subject, grade: Grade, plan: TutorPlan,
   }, parseTurn);
 
   let out = (await call())?.data ?? null;
-  if (out && subject === "math" && !(out.advance && state.step >= plan.steps.length - 1) && leaksAnswer(out.say, plan, state, childSaid)) {
+  if (out && subject === "math" && !finishes(out, plan, state) && leaksAnswer(out.say, plan, state, childSaid)) {
     out = (await call("IMPORTANT: your last draft gave away the answer. Rewrite it so the child works it out: ask a guiding question instead."))?.data ?? null;
-    if (out && leaksAnswer(out.say, plan, state, childSaid)) out = { ...out, say: "Let's take it one small step at a time. What do you think we should do first here?", advance: false };
+    if (out && leaksAnswer(out.say, plan, state, childSaid)) out = { ...out, say: "Let's take it one small step at a time. What do you think we should do first here?", advance: false, reached: 0 };
   }
-  if (!out) return { say: FALLBACK, result: "stuck", advance: false, recap: "" };
+  if (!out) return { say: FALLBACK, result: "stuck", advance: false, reached: 0, recap: "" };
 
   const found = lint(`${out.say} ${out.recap}`);
-  if (found.explicit.length || found.profanity.length) return { say: FALLBACK, result: "stuck", advance: false, recap: "" };
+  if (found.explicit.length || found.profanity.length) return { say: FALLBACK, result: "stuck", advance: false, reached: 0, recap: "" };
   return out;
 }
 
 /** Moves the state on after a reply. Pure; exported for tests. */
 export function nextState(state: TutorState, plan: TutorPlan, out: TurnOutput): TutorState {
   const s = { ...state, turns: state.turns + 1 };
-  if (out.advance) {
-    s.step = state.step + 1;
+  // A correct jump ahead counts; a step is never undone.
+  const step = Math.max(state.step + (out.advance ? 1 : 0), Math.min(out.reached, plan.steps.length));
+  if (step > state.step) {
+    s.step = step;
     s.struggle = 0;
     if (s.step >= plan.steps.length) {
       s.done = true;

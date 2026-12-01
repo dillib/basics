@@ -59,13 +59,19 @@ describe('kid tutor: answer-leak guard', () => {
 });
 
 describe('kid tutor: state', () => {
-  const out = (o: Partial<{ result: any; advance: boolean; recap: string }>) => ({ say: 'ok', result: 'correct' as const, advance: false, recap: '', ...o });
+  const out = (o: Partial<{ result: any; advance: boolean; reached: number; recap: string }>) => ({ say: 'ok', result: 'correct' as const, advance: false, reached: 0, recap: '', ...o });
   it('counts misses on a step and resets them on advance', () => {
     let s = nextState(newState(), PLAN, out({ result: 'incorrect' }));
     s = nextState(s, PLAN, out({ result: 'stuck' }));
     expect(s.struggle).toBe(2);
     s = nextState(s, PLAN, out({ advance: true }));
     expect(s).toMatchObject({ step: 1, struggle: 0, turns: 3, done: false });
+  });
+  it('a correct jump ahead counts, and a step is never undone', () => {
+    expect(nextState(newState(), PLAN, out({ reached: 2 }))).toMatchObject({ step: 2, struggle: 0 });
+    expect(nextState(newState(), PLAN, out({ reached: 3, recap: 'Got it.' }))).toMatchObject({ step: 3, done: true });
+    expect(nextState({ ...newState(), step: 2 }, PLAN, out({ reached: 1, result: 'incorrect' }))).toMatchObject({ step: 2, struggle: 1 });
+    expect(nextState(newState(), PLAN, out({ reached: 99, recap: 'x' })).step).toBe(3);
   });
   it('off-topic messages are not counted as misses', () => {
     expect(nextState(newState(), PLAN, out({ result: 'off_topic' })).struggle).toBe(0);
@@ -164,7 +170,7 @@ describe('kid tutor API', () => {
 
   it('runs a turn and moves the step on', async () => {
     const { id } = await (await post('/api/kid-tutor', { subject: 'math', grade: 2 })).json();
-    tutorTurn.mockResolvedValue({ say: 'Yes! Fewer, so we subtract. What is 13 take away 8?', result: 'correct', advance: true, recap: '' });
+    tutorTurn.mockResolvedValue({ say: 'Yes! Fewer, so we subtract. What is 13 take away 8?', result: 'correct', advance: true, reached: 0, recap: '' });
     const res = await post(`/api/kid-tutor/${id}/message`, { text: 'fewer, take away' });
     const body = await res.json();
     expect(body.stepsDone).toBe(1);
