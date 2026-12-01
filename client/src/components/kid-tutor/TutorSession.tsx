@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { ArrowLeft, Loader2, Mic, MicOff, PartyPopper, RotateCcw, Send, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { KID_TUTOR_LIMITS, SUBJECT_LABELS, gradeName, type ClientTutorSession, type TutorMessage } from "@shared/kid-tutor";
-import { getSession, loadPrefs, savePrefs, sendMessage, startSession } from "@/lib/kidTutorSessions";
+import { KID_TUTOR_LIMITS, SUBJECT_LABELS, gradeName, nextDifficulty, type ClientTutorSession, type TutorMessage } from "@shared/kid-tutor";
+import { getSession, loadPrefs, rememberFinished, savePrefs, sendMessage, startSession } from "@/lib/kidTutorSessions";
 import { canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
 
 const QUICK = ["I'm stuck", "Can you say it another way?", "Why does that work?"];
@@ -54,6 +54,11 @@ export default function TutorSession() {
     if (fresh.length) speak(fresh.map((m) => m.text).join(" "), { slow: s.grade <= 2 });
   }, [s, readAloud]);
 
+  // Remember how it went, so the tutor can pick up from here next time.
+  useEffect(() => {
+    if (s?.status === "done" && s.effort) rememberFinished({ id: s.id, subject: s.subject, skill: s.skill, effort: s.effort });
+  }, [s?.id, s?.status, s?.effort]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [s?.messages.length, pending]);
@@ -82,7 +87,7 @@ export default function TutorSession() {
     setStarting(true);
     setError(null);
     try {
-      const next = await startSession({ subject: s.subject, grade: s.grade, skill: s.skill });
+      const next = await startSession({ subject: s.subject, grade: s.grade, skill: s.skill, difficulty: s.effort ? nextDifficulty(s.effort) : "same" });
       setLocation(`/tutor/${next.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -171,11 +176,14 @@ export default function TutorSession() {
 
       {s.status === "done" ? (
         <section className="mt-6 rounded-2xl border border-primary/40 bg-primary/5 p-5">
-          <p className="mb-4 flex items-center gap-2 text-lg font-semibold"><PartyPopper className="h-5 w-5 text-primary" /> You did it!</p>
+          <p className="mb-1 flex items-center gap-2 text-lg font-semibold"><PartyPopper className="h-5 w-5 text-primary" /> You did it!</p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {s.effort === "easy" ? "That was quick. You're ready for a challenge." : s.effort === "hard" ? "That one was tough, and you kept going. That's how your brain gets stronger." : "You worked through it step by step."}
+          </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button size="lg" onClick={() => another(true)} disabled={starting}>
               {starting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <RotateCcw className="mr-2 h-5 w-5" />}
-              Another one like this
+              {s.effort === "easy" ? "Try a harder one" : s.effort === "hard" ? "Try one more, a bit easier" : "Another one like this"}
             </Button>
             <Button size="lg" variant="outline" onClick={() => another(false)}>Something new</Button>
           </div>

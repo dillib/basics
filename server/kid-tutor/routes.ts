@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import { checkRequest, lint } from "../safety";
 import { kidTutorLimiter, kidTutorStartLimiter } from "../security";
-import { KID_TUTOR_LIMITS, isGrade, isSubject, type TutorMessage } from "@shared/kid-tutor";
+import { KID_TUTOR_LIMITS, isGrade, isInterest, isSubject, type Difficulty, type PastProblem, type TutorMessage } from "@shared/kid-tutor";
 import { makePlan } from "./plan";
 import { newState, nextState, tutorTurn } from "./turn";
 import { createSession, getSession, saveTurn, toClient } from "./store";
@@ -17,6 +17,23 @@ const safe = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Re
     if (!res.headersSent) res.status(500).json({ message: "Something went wrong. Please try again." });
   });
 };
+
+/**
+ * Past problems come from our own earlier replies, kept on the child's
+ * device, but the request can be edited: clip them and keep only clean ones.
+ */
+export function parseHistory(v: unknown): PastProblem[] {
+  if (!Array.isArray(v)) return [];
+  const out: PastProblem[] = [];
+  for (const h of v.slice(0, 10)) {
+    const r = h as { skill?: unknown; effort?: unknown };
+    if (typeof r?.skill !== "string" || !["easy", "just_right", "hard"].includes(r.effort as string)) continue;
+    const skill = r.skill.replace(/["\r\n]/g, " ").trim().slice(0, 80);
+    const found = lint(skill);
+    if (skill && !found.explicit.length && !found.profanity.length) out.push({ skill, effort: r.effort as PastProblem["effort"] });
+  }
+  return out.slice(0, 5);
+}
 
 /** Anything a child types: word lists, then the kid-level model check. */
 async function blocked(text: string): Promise<boolean> {
@@ -35,10 +52,13 @@ export function registerKidTutorRoutes(app: Express): void {
     const text = typeof req.body?.text === "string" ? req.body.text.slice(0, KID_TUTOR_LIMITS.startChars) : "";
     const skill = typeof req.body?.skill === "string" ? req.body.skill.slice(0, 80) : undefined;
     const image = typeof req.body?.image === "string" ? req.body.image : undefined;
+    const interests = (Array.isArray(req.body?.interests) ? req.body.interests : []).filter(isInterest).slice(0, 3);
+    const difficulty = (["easier", "same", "harder"] as const).find((d) => d === req.body?.difficulty) as Difficulty | undefined;
+    const history = parseHistory(req.body?.history);
     if (image && !IMAGE.test(image)) return res.status(422).json({ message: "That photo couldn't be read. Try a PNG or JPG." });
     if ((text.trim() && await blocked(text)) || (skill && await blocked(skill))) return res.status(422).json({ message: KEEP_OUT });
 
-    const plan = await makePlan({ subject, grade, text, image, skill });
+    const plan = await makePlan({ subject, grade, text, image, skill, difficulty, interests, history });
     if (!plan) {
       // "notProblem": the page offers a lesson on what they typed instead.
       return text.trim() || image

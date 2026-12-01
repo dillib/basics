@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { sql } from "drizzle-orm";
-import { KID_TUTOR_LIMITS, type ClientTutorSession, type Grade, type Subject, type TutorMessage } from "@shared/kid-tutor";
+import { KID_TUTOR_LIMITS, effortFor, type ClientTutorSession, type Grade, type Subject, type TutorMessage } from "@shared/kid-tutor";
 import type { TutorPlan } from "./plan";
 import type { TutorState } from "./turn";
 
@@ -36,6 +36,7 @@ export function toClient(s: StoredSession): ClientTutorSession {
     messages: s.messages,
     turnsLeft: Math.max(0, KID_TUTOR_LIMITS.turns - s.state.turns),
     ...(s.state.done && s.state.recap ? { recap: s.state.recap } : {}),
+    ...(s.state.done ? { effort: effortFor(s.state.misses ?? 0) } : {}),
   };
 }
 

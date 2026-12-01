@@ -28,6 +28,25 @@ export function isGrade(v: unknown): v is Grade {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 8;
 }
 
+/** Things a child can say they like; problems and passages are written around them. A fixed list: nothing free-text. */
+export const INTERESTS = ["animals", "space", "sports", "dinosaurs", "cooking", "video games", "music", "art", "the ocean", "cars and trucks", "nature", "magic and fairy tales"] as const;
+export type Interest = (typeof INTERESTS)[number];
+export const isInterest = (v: unknown): v is Interest => typeof v === "string" && (INTERESTS as readonly string[]).includes(v);
+
+/** How a finished problem went, from the misses along the way. */
+export type Effort = "easy" | "just_right" | "hard";
+export const effortFor = (misses: number): Effort => (misses === 0 ? "easy" : misses <= 3 ? "just_right" : "hard");
+
+/** The next problem relative to the last one. */
+export type Difficulty = "easier" | "same" | "harder";
+export const nextDifficulty = (e: Effort): Difficulty => (e === "easy" ? "harder" : e === "hard" ? "easier" : "same");
+
+/** One remembered problem (kept on the child's device, sent with the next start). */
+export interface PastProblem {
+  skill: string;
+  effort: Effort;
+}
+
 export const KID_TUTOR_LIMITS = {
   /** Characters in the "what are you working on?" box. */
   startChars: 2000,
@@ -64,4 +83,6 @@ export interface ClientTutorSession {
   turnsLeft: number;
   /** For grown-ups, once done: what the child did and what to practise next. */
   recap?: string;
+  /** Once done: how it went, to pitch the next problem. */
+  effort?: Effort;
 }

@@ -19,12 +19,14 @@ export interface TutorState {
   step: number;
   /** Tries on this step that weren't right: drives the hint ladder. */
   struggle: number;
+  /** Misses over the whole problem (how it went, for the next one). Absent on older sessions. */
+  misses?: number;
   turns: number;
   done: boolean;
   recap?: string;
 }
 
-export const newState = (): TutorState => ({ step: 0, struggle: 0, turns: 0, done: false });
+export const newState = (): TutorState => ({ step: 0, struggle: 0, misses: 0, turns: 0, done: false });
 
 export type StepResult = "correct" | "partly" | "incorrect" | "stuck" | "off_topic";
 
@@ -86,7 +88,7 @@ ${plan.answer ? `Final answer: ${plan.answer}` : "No single answer (writing)."}
 Likely mistakes: ${plan.misconceptions.join("; ") || "none listed"}
 
 CURRENT STEP: ${state.step + 1} of ${plan.steps.length}: ${step.goal}${isLast ? " (the LAST step)" : ""}
-Misses on this step so far: ${state.struggle}. ${HINT_LADDER[Math.min(state.struggle, 3)]}
+Misses on this step so far: ${state.struggle}. ${HINT_LADDER[Math.min(state.struggle, 3)]}${grade <= 2 && state.struggle >= 2 ? ' This is a young child: offer two choices to pick from (e.g. "Is it the dog or the ball?"), or show them exactly where to look, instead of another open question.' : ""}
 
 Conversation so far:
 ${transcript(history)}
@@ -187,6 +189,7 @@ export function nextState(state: TutorState, plan: TutorPlan, out: TurnOutput): 
     }
   } else if (out.result !== "correct" && out.result !== "off_topic") {
     s.struggle = state.struggle + 1;
+    s.misses = (state.misses ?? 0) + 1;
   }
   return s;
 }

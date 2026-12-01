@@ -1,7 +1,7 @@
 import { generateJSON } from "../llm";
 import { SYSTEM_INSTRUCTION_HEADER } from "../ai";
 import { lint } from "../safety";
-import { gradeName, type Grade, type Subject } from "@shared/kid-tutor";
+import { gradeName, type Difficulty, type Grade, type Interest, type PastProblem, type Subject } from "@shared/kid-tutor";
 
 /**
  * The tutor's private plan for one problem: the problem solved and split into
@@ -39,6 +39,31 @@ export interface PlanInput {
   image?: string;
   /** Practise this skill again with a new problem. */
   skill?: string;
+  /** With `skill`: pitch relative to the last problem. */
+  difficulty?: Difficulty;
+  /** What the child likes: set word problems and passages around one. */
+  interests?: Interest[];
+  /** Their recent problems in this subject (from their device), newest first. */
+  history?: PastProblem[];
+}
+
+const EFFORT_WORDS = { easy: "got it easily", just_right: "needed a few hints", hard: "found it hard" } as const;
+
+/** The tutor-who-remembers part of the prompt. Exported for tests. */
+export function memoryNotes(input: Pick<PlanInput, "interests" | "history" | "difficulty" | "skill">): string {
+  const notes: string[] = [];
+  if (input.interests?.length) notes.push(`The child likes ${input.interests.join(", ")}. If you write the problem or passage yourself, set it around one of these (vary which). Don't say that you know this.`);
+  if (input.history?.length) {
+    notes.push(`You have tutored this child before. Their recent problems, newest first: ${input.history.map((h) => `"${h.skill}" (${EFFORT_WORDS[h.effort]})`).join("; ")}. In the opening you may greet them like a tutor who remembers ("Welcome back!", or one short mention of last time): one sentence at most.`);
+  }
+  if (input.skill && input.difficulty) {
+    notes.push({
+      easier: "They found the last one hard: make this one a bit EASIER (smaller numbers, fewer steps, simpler words) so they can succeed, then build up.",
+      same: "Keep the difficulty about the same as the last one.",
+      harder: "They got the last one easily: make this one a bit HARDER (bigger numbers, one more step, or a twist).",
+    }[input.difficulty]);
+  }
+  return notes.length ? `\n${notes.join("\n")}\n` : "";
 }
 
 const SCHEMA = {
@@ -82,15 +107,17 @@ export async function makePlan(input: PlanInput): Promise<TutorPlan | null> {
     : m
       ? "The child sent a photo of their homework (attached). Use the first problem on it."
       : input.skill
-        ? `The child wants another one like the last: a NEW problem practising "${input.skill}", a little harder than an easy one.`
-        : "The child wants you to pick something to practise. Choose a problem right in the middle of what this grade learns.";
+        ? `The child wants another one like the last: a NEW problem practising "${input.skill}".`
+        : input.history?.some((h) => h.effort === "hard")
+          ? `The child wants you to pick something. Bring back a skill they found hard recently ("${input.history.find((h) => h.effort === "hard")!.skill}") with a fresh, slightly easier problem: practising it again is how it sticks.`
+          : `The child wants you to pick something to practise. Choose a problem right in the middle of what this grade learns${input.history?.length ? ", building on what they have done (not the same skill again)" : ""}.`;
 
   const result = await generateJSON("kid_tutor_plan", {
     system: `${SYSTEM_INSTRUCTION_HEADER}\nYou are an expert elementary and middle-school tutor preparing to work one-on-one with a child.`,
     prompt: `Child: ${audienceFor(input.grade)}
 
 ${SUBJECT_RULES[input.subject]}
-
+${memoryNotes(input)}
 ${ask}
 
 Return:

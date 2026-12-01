@@ -1,4 +1,4 @@
-import type { ClientTutorSession, Grade, Subject } from "@shared/kid-tutor";
+import type { ClientTutorSession, Difficulty, Effort, Grade, Interest, PastProblem, Subject } from "@shared/kid-tutor";
 
 /** Recent tutoring sessions on this device (no account needed). */
 
@@ -29,7 +29,9 @@ function remember(s: SavedSession): void {
 }
 
 /** Last grade and subject, so the child doesn't pick them every time. */
-export function loadPrefs(): { grade?: Grade; subject?: Subject; readAloud?: boolean } {
+type Prefs = { grade?: Grade; subject?: Subject; readAloud?: boolean; interests?: Interest[] };
+
+export function loadPrefs(): Prefs {
   try {
     return JSON.parse(localStorage.getItem(PREFS) || "{}");
   } catch {
@@ -37,9 +39,48 @@ export function loadPrefs(): { grade?: Grade; subject?: Subject; readAloud?: boo
   }
 }
 
-export function savePrefs(p: { grade?: Grade; subject?: Subject; readAloud?: boolean }): void {
+export function savePrefs(p: Prefs): void {
   try {
     localStorage.setItem(PREFS, JSON.stringify({ ...loadPrefs(), ...p }));
+  } catch {}
+}
+
+// -- What the tutor remembers about this child: on this device only ----------
+
+const HISTORY = "kidtutor:history";
+
+interface Remembered extends PastProblem {
+  id: string;
+  subject: Subject;
+  at: string;
+}
+
+function loadHistory(): Remembered[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY) || "[]") as Remembered[];
+    return Array.isArray(raw) ? raw.filter((h) => h?.id && Date.now() - Date.parse(h.at) < TTL_MS * 3) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Remember how a finished problem went (once per session). */
+export function rememberFinished(s: { id: string; subject: Subject; skill: string; effort: Effort }): void {
+  try {
+    const rest = loadHistory().filter((h) => h.id !== s.id);
+    localStorage.setItem(HISTORY, JSON.stringify([{ id: s.id, subject: s.subject, skill: s.skill, effort: s.effort, at: new Date().toISOString() }, ...rest].slice(0, 30)));
+  } catch {}
+}
+
+/** Recent problems in this subject, newest first, for the tutor's memory. */
+export function recentProblems(subject: Subject): PastProblem[] {
+  return loadHistory().filter((h) => h.subject === subject).slice(0, 5).map(({ skill, effort }) => ({ skill, effort }));
+}
+
+/** Forget everything on this device (sessions list, history, likes). */
+export function forgetEverything(): void {
+  try {
+    for (const k of [KEY, PREFS, HISTORY]) localStorage.removeItem(k);
   } catch {}
 }
 
@@ -51,8 +92,8 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
 }
 
 /** Start a session. Throws with a message a child (or parent) can read. */
-export async function startSession(input: { subject: Subject; grade: Grade; text?: string; image?: string; skill?: string }): Promise<ClientTutorSession> {
-  const s = await call<ClientTutorSession>("/api/kid-tutor", input);
+export async function startSession(input: { subject: Subject; grade: Grade; text?: string; image?: string; skill?: string; difficulty?: Difficulty }): Promise<ClientTutorSession> {
+  const s = await call<ClientTutorSession>("/api/kid-tutor", { ...input, interests: loadPrefs().interests ?? [], history: recentProblems(input.subject) });
   remember({ id: s.id, title: s.title, subject: s.subject, createdAt: new Date().toISOString() });
   savePrefs({ grade: input.grade, subject: input.subject });
   return s;

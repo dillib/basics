@@ -5,8 +5,8 @@ import Footer from "@/components/Footer";
 import PageHero from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { GRADES, KID_TUTOR_LIMITS, SUBJECT_LABELS, gradeLabel, gradeName, type Grade, type Subject } from "@shared/kid-tutor";
-import { loadPrefs, loadSessions, startSession, type SavedSession } from "@/lib/kidTutorSessions";
+import { GRADES, INTERESTS, KID_TUTOR_LIMITS, SUBJECT_LABELS, type Interest, gradeLabel, gradeName, type Grade, type Subject } from "@shared/kid-tutor";
+import { forgetEverything, loadPrefs, loadSessions, savePrefs, startSession, type SavedSession } from "@/lib/kidTutorSessions";
 import { fileToDataUrl, shrinkImage } from "@/lib/pasteContent";
 import { useDictation } from "@/lib/speech";
 
@@ -22,6 +22,7 @@ export default function TutorPage() {
   const [prefs] = useState(loadPrefs);
   const [grade, setGrade] = useState<Grade>(prefs.grade ?? 3);
   const [subject, setSubject] = useState<Subject>(prefs.subject ?? "math");
+  const [likes, setLikes] = useState<Interest[]>(prefs.interests ?? []);
   const [text, setText] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,18 @@ export default function TutorPage() {
   });
 
   useEffect(() => setRecent(loadSessions()), []);
+
+  function toggleLike(i: Interest) {
+    const next = likes.includes(i) ? likes.filter((x) => x !== i) : [...likes, i].slice(-3);
+    setLikes(next);
+    savePrefs({ interests: next });
+  }
+
+  function forget() {
+    forgetEverything();
+    setRecent([]);
+    setLikes([]);
+  }
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -110,6 +123,24 @@ export default function TutorPage() {
                 </button>
               ))}
             </div>
+          </fieldset>
+
+          <fieldset className="mt-6">
+            <legend className="mb-2 text-sm font-semibold">What do you like? <span className="font-normal text-muted-foreground">(pick up to 3, optional)</span></legend>
+            <div className="flex flex-wrap gap-2">
+              {INTERESTS.map((i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={likes.includes(i)}
+                  onClick={() => toggleLike(i)}
+                  className={`rounded-full border px-3 py-1.5 text-sm capitalize transition-colors ${likes.includes(i) ? "border-primary bg-primary/15 text-foreground" : "text-foreground/80 hover:border-primary/40 hover:bg-muted"}`}
+                >
+                  {i}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">Your tutor uses these to make up problems and stories you'll enjoy.</p>
           </fieldset>
 
           <div className="mt-6">
@@ -187,7 +218,10 @@ export default function TutorPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-muted-foreground">Saved on this device. Sessions are deleted after 30 days.</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Saved on this device, along with what you've practised, so your tutor can pick up where you left off. Sessions are deleted after 30 days.{" "}
+              <button onClick={forget} className="underline underline-offset-2 hover:text-foreground">Forget all of this</button>
+            </p>
           </section>
         )}
 
