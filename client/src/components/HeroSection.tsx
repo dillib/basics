@@ -49,7 +49,7 @@ export default function HeroSection({
   return (
     // -mt-16/pt-16: slide up under the (transparent-at-top) sticky header so
     // the galaxy fills the logo/nav area too.
-    <section className="relative -mt-16 pt-16 min-h-[85vh] flex items-center justify-center overflow-hidden bg-gradient-to-b from-background via-background to-muted/30">
+    <section className="relative -mt-16 pt-16 min-h-[85vh] flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/30">
       <div className="absolute inset-0 overflow-hidden">
         {/* The library as a living galaxy; answers the search box. */}
         <HeroGalaxy />
