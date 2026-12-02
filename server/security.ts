@@ -160,6 +160,14 @@ export const testPrepEditLimiter = rateLimit({
   ...sharedOptions,
 });
 
+/** "Go deeper" writing (server/deep-dive.ts): only uncached principles reach this. */
+export const deepDiveLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: parseInt(process.env.DEEP_DIVE_RATE_LIMIT_PER_HOUR || "20", 10),
+  message: { message: "You've gone deep on a lot of ideas this hour. Please try again a bit later." },
+  ...sharedOptions,
+});
+
 /** Kid tutor (/tutor): new problems. Each one is a planning call (the model solves it). */
 export const kidTutorStartLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour

@@ -342,11 +342,13 @@ export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/suc
 
 /** A student's study set: private (unguessable link), never indexed. */
 const STUDY_SET = /^\/test-prep\/[A-Za-z0-9_-]+$/;
+/** A lesson's printable reference sheet: the lesson itself is the indexed page. */
+const REFERENCE_SHEET = /^\/topic\/[^/]+\/sheet$/;
 /** A child's tutoring session: private, never indexed. */
 const TUTOR_SESSION = /^\/tutor\/[A-Za-z0-9_-]+$/;
 
 export function isNoindexPath(path: string): boolean {
-  return NOINDEX_PATHS.includes(path) || STUDY_SET.test(path) || TUTOR_SESSION.test(path);
+  return NOINDEX_PATHS.includes(path) || STUDY_SET.test(path) || TUTOR_SESSION.test(path) || REFERENCE_SHEET.test(path);
 }
 
 /** Every client route; anything else is a real 404 (not a soft-404 200). */

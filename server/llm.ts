@@ -17,7 +17,8 @@ export type Provider = "mercury" | "gemini";
 export type LlmTask =
   | "clarify" | "quick_preview" | "source_check"
   | "test_prep_parse" | "test_prep_group" | "test_prep_prepare" | "test_prep_verify" | "test_prep_grade"
-  | "kid_tutor_plan" | "kid_tutor_turn";
+  | "kid_tutor_plan" | "kid_tutor_turn"
+  | "deep_dive";
 
 const ROUTES: Record<LlmTask, Provider[]> = {
   clarify: ["mercury", "gemini"],
@@ -36,6 +37,8 @@ const ROUTES: Record<LlmTask, Provider[]> = {
   // maths, reads photos) and speaks to the child with strict safety filters.
   kid_tutor_plan: ["gemini"],
   kid_tutor_turn: ["gemini"],
+  // "Go deeper" on a principle (server/deep-dive.ts): long-form, like lessons.
+  deep_dive: ["gemini"],
 };
 
 export const MERCURY_MODEL = process.env.INCEPTION_MODEL || "mercury-2.5";

@@ -43,6 +43,7 @@ import SimpleModeView from "./SimpleModeView";
 import ReferenceSheetGenerator from "./ReferenceSheetGenerator";
 import CertificateGenerator from "./CertificateGenerator";
 import ConceptVisual from "./visuals/ConceptVisual";
+import GoDeeper from "./GoDeeper";
 import TopicCover from "./TopicCover";
 import QualityBadge from "./QualityBadge";
 import InlineText, { plainText } from "./InlineText";
@@ -673,6 +674,10 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                                 </ul>
                               </div>
                             )}
+
+                            <div className="mt-5">
+                              <GoDeeper principleId={principle.id} principleTitle={principle.title} />
+                            </div>
                           </div>
 
                           {!isComplete && (

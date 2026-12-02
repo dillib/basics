@@ -99,6 +99,14 @@ async function migrate() {
       );
       CREATE INDEX IF NOT EXISTS test_prep_sets_created ON test_prep_sets(created_at);
 
+      -- "Go deeper" sections (server/deep-dive.ts): one per principle, written
+      -- once and shared by every reader.
+      CREATE TABLE IF NOT EXISTS principle_deep_dives (
+        principle_id VARCHAR(255) PRIMARY KEY REFERENCES principles(id) ON DELETE CASCADE,
+        content JSONB NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+
       -- Kid tutor sessions (server/kid-tutor): no accounts; the random id is
       -- the access key. The plan (solution, answers) never goes to the client.
       -- Nothing identifying is stored; rows are deleted after 30 days.

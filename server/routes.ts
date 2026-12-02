@@ -39,11 +39,12 @@ import { config } from "./config";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
-import { aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
+import { deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt } from "./seo";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
+import { getOrCreateDeepDive, getStoredDeepDive } from "./deep-dive";
 import { renderTopicOgImage } from "./og-image";
 import Stripe from "stripe";
 
@@ -483,6 +484,40 @@ export async function registerRoutes(
     } catch (error) {
       console.error("[Visuals] Error:", error);
       res.json({ spec: null });
+    }
+  });
+
+  // "Go deeper" (server/deep-dive.ts). GET only reads the cache (free, not
+  // rate-limited); POST writes one when there isn't one yet (rate-limited).
+  // A premium feature like visuals: Pro-only once monetization is on.
+  const deepDiveAccess = async (req: Request, res: Response): Promise<boolean> => {
+    if (config.features.monetizationEnabled) {
+      const userId = (req as AuthenticatedRequest).user?.claims?.sub;
+      const user = userId ? await storage.getUser(userId) : undefined;
+      if (!canAccessVisuals(true, user)) { res.json({ deeper: null, locked: true }); return false; }
+    }
+    const [principle] = await storage.getPrinciplesByIds([String(req.params.id)]);
+    const topic = principle ? await storage.getTopic(principle.topicId) : undefined;
+    if (!topic || isBlocked(topic)) { res.status(404).json({ message: "Not found" }); return false; }
+    return true;
+  };
+  app.get('/api/principles/:id/deeper', async (req: Request, res: Response) => {
+    try {
+      if (!(await deepDiveAccess(req, res))) return;
+      res.json({ deeper: await getStoredDeepDive(String(req.params.id)) });
+    } catch (error) {
+      console.error("[DeepDive] read failed:", (error as Error)?.message);
+      res.json({ deeper: null });
+    }
+  });
+  app.post('/api/principles/:id/deeper', deepDiveLimiter, async (req: Request, res: Response) => {
+    try {
+      if (!(await deepDiveAccess(req, res))) return;
+      const deeper = await getOrCreateDeepDive(String(req.params.id));
+      res.json(deeper ? { deeper } : { deeper: null, message: "We couldn't write a deeper explanation we're confident in yet. Try asking the AI Tutor instead." });
+    } catch (error) {
+      console.error("[DeepDive] write failed:", (error as Error)?.message);
+      res.json({ deeper: null, message: "Something went wrong. Please try again." });
     }
   });
 

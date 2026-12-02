@@ -11,6 +11,7 @@ import Header from "@/components/Header";
 import HomePage from "@/pages/HomePage";
 const TopicsPage = lazy(() => import("@/pages/TopicsPage"));
 const TopicPage = lazy(() => import("@/pages/TopicPage"));
+const ReferenceSheetPage = lazy(() => import("@/pages/ReferenceSheetPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const PricingPage = lazy(() => import("@/pages/PricingPage"));
 const CheckoutSuccessPage = lazy(() => import("@/pages/CheckoutSuccessPage"));
@@ -40,6 +41,7 @@ function Router() {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/topics" component={TopicsPage} />
+      <Route path="/topic/:slug/sheet" component={ReferenceSheetPage} />
       <Route path="/topic/:slug" component={TopicPage} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/pricing" component={PricingPage} />
