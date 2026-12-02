@@ -6,7 +6,7 @@ import { isBlocked } from "./moderation";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
-  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
+  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
   type LessonLink,
 } from "./seo";
 
@@ -72,14 +72,15 @@ export function serveStatic(app: Express) {
           return html(res, 404, injectMeta(indexHtml, { title: "Lesson under review | BasicsTutor", description: "This lesson is being reviewed.", url: `${base}${pathname}`, robots: "noindex" }));
         }
         if (topic) {
-          const [principles, related] = await Promise.all([
+          const [principles, related, faq] = await Promise.all([
             storage.getPrinciplesByTopic(topic.id),
             storage.getRelatedTopics(topic.id, topic.category, 6),
+            import("./lesson-qa").then((m) => m.getFaq(topic.id)).catch(() => []),
           ]);
           // Held (unlisted) lessons stay reachable by link but out of search.
-          const meta = { ...buildTopicMeta(topic, base, principles), ...(topic.isPublic ? {} : { robots: "noindex" }) };
+          const meta = { ...buildTopicMeta(topic, base, principles, faq), ...(topic.isPublic ? {} : { robots: "noindex" }) };
           if (topic.isPublic) cacheable(res);
-          return html(res, 200, injectContent(injectMeta(indexHtml, meta), renderContentSnapshot(topic, principles, related)));
+          return html(res, 200, injectContent(injectMeta(indexHtml, meta), renderContentSnapshot(topic, principles, related, faq)));
         }
         // /topic/:slug shape but no such topic -- a real 404, not a 200 with
         // an empty shell. Serving 200 here is what Search Console flags as a
@@ -92,7 +93,7 @@ export function serveStatic(app: Express) {
         let body = injectMeta(indexHtml, pageMeta);
         if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
         if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured));
-        const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot } as Record<string, () => string>)[pathname];
+        const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) body = injectContent(body, staticSnapshot());
         cacheable(res);
         return html(res, 200, body);

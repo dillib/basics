@@ -40,6 +40,9 @@ describe('page meta', () => {
   });
   it('has a Test Prep page with a short, unique title', () => {
     expect(isKnownPath('/test-prep')).toBe(true);
+    expect(isKnownPath('/homework')).toBe(true);
+    expect(PAGE_META['/homework'].title.length).toBeLessThanOrEqual(60);
+    expect(PAGE_META['/homework'].description.length).toBeLessThanOrEqual(160);
     expect(PAGE_META['/test-prep'].title.length).toBeLessThanOrEqual(60);
     expect(PAGE_META['/test-prep'].description.length).toBeLessThanOrEqual(160);
   });

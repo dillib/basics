@@ -1,22 +1,31 @@
 /**
- * Kid Tutor (/tutor): a one-on-one tutor for reading, writing and math,
- * K-8. The tutor works from a private plan (the solved problem, broken into
+ * Kid Tutor (/tutor) and Homework help (/homework): a one-on-one tutor,
+ * K-12. The tutor works from a private plan (the solved problem, broken into
  * steps) that never leaves the server, and leads the child through it with
  * questions and graduated hints instead of handing over answers.
  */
 
-export const SUBJECTS = ["math", "reading", "writing"] as const;
+export const SUBJECTS = ["math", "reading", "writing", "science", "social_studies"] as const;
 export type Subject = (typeof SUBJECTS)[number];
+/** The kids' tutor (/tutor): the three core skills. Homework help offers all. */
+export const KID_SUBJECTS = ["math", "reading", "writing"] as const satisfies readonly Subject[];
 
 export const SUBJECT_LABELS: Record<Subject, string> = {
   math: "Math",
   reading: "Reading",
   writing: "Writing",
+  science: "Science",
+  social_studies: "Social Studies",
 };
 
 /** 0 = kindergarten. */
-export const GRADES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const GRADES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export type Grade = (typeof GRADES)[number];
+/** The kids' tutor (/tutor) is K-8; homework help is K-12. */
+export const KID_GRADES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const satisfies readonly Grade[];
+
+/** Where the session started: the kids' tutor or homework help. */
+export type TutorMode = "tutor" | "homework";
 
 export const gradeLabel = (g: number) => (g === 0 ? "K" : String(g));
 export const gradeName = (g: number) => (g === 0 ? "Kindergarten" : `Grade ${g}`);
@@ -25,7 +34,7 @@ export function isSubject(v: unknown): v is Subject {
   return typeof v === "string" && (SUBJECTS as readonly string[]).includes(v);
 }
 export function isGrade(v: unknown): v is Grade {
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 8;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 12;
 }
 
 /** Things a child can say they like; problems and passages are written around them. A fixed list: nothing free-text. */
@@ -85,4 +94,7 @@ export interface ClientTutorSession {
   recap?: string;
   /** Once done: how it went, to pitch the next problem. */
   effort?: Effort;
+  mode: TutorMode;
+  /** Problems still to do from the same homework (photo or paste). */
+  moreOnSheet: number;
 }

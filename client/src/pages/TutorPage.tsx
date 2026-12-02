@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import PageHero from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { GRADES, INTERESTS, KID_TUTOR_LIMITS, SUBJECT_LABELS, type Interest, gradeLabel, gradeName, type Grade, type Subject } from "@shared/kid-tutor";
+import { KID_GRADES, INTERESTS, KID_TUTOR_LIMITS, SUBJECT_LABELS, type Interest, gradeLabel, gradeName, type Grade, type Subject } from "@shared/kid-tutor";
 import { forgetEverything, loadPrefs, loadSessions, savePrefs, startSession, type SavedSession } from "@/lib/kidTutorSessions";
 import { fileToDataUrl, shrinkImage } from "@/lib/pasteContent";
 import { useDictation } from "@/lib/speech";
@@ -20,8 +20,8 @@ const SUBJECTS: { id: Subject; icon: typeof Calculator; blurb: string; placehold
 export default function TutorPage() {
   const [, setLocation] = useLocation();
   const [prefs] = useState(loadPrefs);
-  const [grade, setGrade] = useState<Grade>(prefs.grade ?? 3);
-  const [subject, setSubject] = useState<Subject>(prefs.subject ?? "math");
+  const [grade, setGrade] = useState<Grade>(prefs.grade !== undefined && prefs.grade <= 8 ? prefs.grade : 3);
+  const [subject, setSubject] = useState<Subject>(SUBJECTS.some((x) => x.id === prefs.subject) ? prefs.subject! : "math");
   const [likes, setLikes] = useState<Interest[]>(prefs.interests ?? []);
   const [text, setText] = useState("");
   const [image, setImage] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export default function TutorPage() {
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">What grade are you in?</legend>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Grade">
-              {GRADES.map((g) => (
+              {KID_GRADES.map((g) => (
                 <button
                   key={g}
                   role="radio"

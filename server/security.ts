@@ -160,6 +160,22 @@ export const testPrepEditLimiter = rateLimit({
   ...sharedOptions,
 });
 
+/** Choosing a lesson's photo references (server/photos.ts): only uncached lessons reach this. */
+export const photosLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: parseInt(process.env.PHOTOS_RATE_LIMIT_PER_HOUR || "20", 10),
+  message: { message: "Please try again a bit later." },
+  ...sharedOptions,
+});
+
+/** Follow-up questions on a lesson (server/lesson-qa.ts): one model call each. */
+export const lessonAskLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: parseInt(process.env.LESSON_ASK_RATE_LIMIT_PER_HOUR || "30", 10),
+  message: { message: "You've asked a lot of questions this hour! Please try again a bit later." },
+  ...sharedOptions,
+});
+
 /** "Go deeper" writing (server/deep-dive.ts): only uncached principles reach this. */
 export const deepDiveLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour

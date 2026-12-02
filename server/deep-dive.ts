@@ -82,11 +82,13 @@ What the lesson already says:
 ${principle.explanation}
 ${principle.analogy ? `Analogy used: ${principle.analogy}` : ""}
 
-Write only what the lesson does NOT already say. Plain text, no markdown or bullet characters; short paragraphs separated by a blank line.
-- "mechanism": how it really works underneath, step by step, in more depth (2-4 short paragraphs).
-- "example": one concrete worked example with real numbers, names or steps, worked through (not a restatement of the analogy).
-- "limits": where this principle stops being true or gets more complicated, and why (1-2 short paragraphs).
-- "misconceptions": 2-3 things people commonly get wrong about it, each as {"myth", "truth"}.
+Write only what the lesson does NOT already say. Plain text, no markdown or bullet characters. Readers skim on phones: every paragraph is 2-4 sentences, paragraphs are separated by a blank line (
+
+), and you cut anything that isn't needed.
+- "mechanism": how it really works underneath, step by step: 2-3 paragraphs, 120-200 words in all.
+- "example": one concrete worked example with real numbers, names or steps, worked through (not a restatement of the analogy): 80-150 words, a paragraph per stage.
+- "limits": where this principle stops being true or gets more complicated, and why: 1-2 paragraphs, under 100 words.
+- "misconceptions": 2-3 things people commonly get wrong about it, each as {"myth", "truth"}; each truth 1-2 sentences.
 - "further": 2-3 topics to learn next, each a short lesson title (e.g. "How Batteries Store Energy").
 Be accurate above all: if you are not sure of a fact, leave it out.`,
     schema: SCHEMA,

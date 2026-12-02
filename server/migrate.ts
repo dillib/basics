@@ -99,6 +99,33 @@ async function migrate() {
       );
       CREATE INDEX IF NOT EXISTS test_prep_sets_created ON test_prep_sets(created_at);
 
+      -- Photo references (server/photos.ts): chosen once per lesson from
+      -- Wikimedia Commons; reported photos are removed and listed in reported.
+      CREATE TABLE IF NOT EXISTS topic_photos (
+        topic_id VARCHAR(255) PRIMARY KEY REFERENCES topics(id) ON DELETE CASCADE,
+        items JSONB NOT NULL DEFAULT '[]',
+        reported JSONB NOT NULL DEFAULT '[]',
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+
+      -- Reader follow-up questions on lessons (server/lesson-qa.ts): no user
+      -- id kept; deleted after 90 days. helpful: 1 / -1 / null (not rated).
+      CREATE TABLE IF NOT EXISTS lesson_questions (
+        id VARCHAR(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        topic_id VARCHAR(255) NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+        question TEXT NOT NULL,
+        answer TEXT NOT NULL,
+        helpful SMALLINT,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS lesson_questions_topic ON lesson_questions(topic_id, created_at);
+      -- "Students also asked", written nightly from those questions.
+      CREATE TABLE IF NOT EXISTS topic_faqs (
+        topic_id VARCHAR(255) PRIMARY KEY REFERENCES topics(id) ON DELETE CASCADE,
+        items JSONB NOT NULL DEFAULT '[]',
+        updated_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+
       -- "Go deeper" sections (server/deep-dive.ts): one per principle, written
       -- once and shared by every reader.
       CREATE TABLE IF NOT EXISTS principle_deep_dives (

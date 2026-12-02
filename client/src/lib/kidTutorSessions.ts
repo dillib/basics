@@ -1,4 +1,4 @@
-import type { ClientTutorSession, Difficulty, Effort, Grade, Interest, PastProblem, Subject } from "@shared/kid-tutor";
+import type { ClientTutorSession, Difficulty, Effort, Grade, Interest, PastProblem, Subject, TutorMode } from "@shared/kid-tutor";
 
 /** Recent tutoring sessions on this device (no account needed). */
 
@@ -80,7 +80,7 @@ export function recentProblems(subject: Subject): PastProblem[] {
 /** Forget everything on this device (sessions list, history, likes). */
 export function forgetEverything(): void {
   try {
-    for (const k of [KEY, PREFS, HISTORY]) localStorage.removeItem(k);
+    for (const k of [KEY, PREFS, HISTORY, HW_PREFS]) localStorage.removeItem(k);
   } catch {}
 }
 
@@ -92,11 +92,34 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
 }
 
 /** Start a session. Throws with a message a child (or parent) can read. */
-export async function startSession(input: { subject: Subject; grade: Grade; text?: string; image?: string; skill?: string; difficulty?: Difficulty }): Promise<ClientTutorSession> {
+export async function startSession(input: { subject: Subject; grade: Grade; text?: string; image?: string; skill?: string; difficulty?: Difficulty; mode?: TutorMode }): Promise<ClientTutorSession> {
   const s = await call<ClientTutorSession>("/api/kid-tutor", { ...input, interests: loadPrefs().interests ?? [], history: recentProblems(input.subject) });
   remember({ id: s.id, title: s.title, subject: s.subject, createdAt: new Date().toISOString() });
-  savePrefs({ grade: input.grade, subject: input.subject });
+  // Each page remembers its own grade and subject (homework is K-12, the kids' tutor K-8).
+  if (input.mode === "homework") saveHomeworkPrefs({ grade: input.grade, subject: input.subject });
+  else savePrefs({ grade: input.grade, subject: input.subject });
   return s;
+}
+
+/** The next problem from the same homework. */
+export async function nextProblem(id: string): Promise<ClientTutorSession> {
+  const s = await call<ClientTutorSession>(`/api/kid-tutor/${encodeURIComponent(id)}/next`, {});
+  remember({ id: s.id, title: s.title, subject: s.subject, createdAt: new Date().toISOString() });
+  return s;
+}
+
+const HW_PREFS = "kidtutor:homework";
+export function loadHomeworkPrefs(): { grade?: Grade; subject?: Subject } {
+  try {
+    return JSON.parse(localStorage.getItem(HW_PREFS) || "{}");
+  } catch {
+    return {};
+  }
+}
+function saveHomeworkPrefs(p: { grade?: Grade; subject?: Subject }): void {
+  try {
+    localStorage.setItem(HW_PREFS, JSON.stringify(p));
+  } catch {}
 }
 
 export const getSession = (id: string) => call<ClientTutorSession>(`/api/kid-tutor/${encodeURIComponent(id)}`);

@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import { checkRequest, lint } from "../safety";
 import { kidTutorLimiter, kidTutorStartLimiter } from "../security";
-import { KID_TUTOR_LIMITS, isGrade, isInterest, isSubject, type Difficulty, type PastProblem, type TutorMessage } from "@shared/kid-tutor";
+import { KID_TUTOR_LIMITS, isGrade, isInterest, isSubject, type Difficulty, type PastProblem, type TutorMessage, type TutorMode } from "@shared/kid-tutor";
 import { makePlan } from "./plan";
 import { newState, nextState, tutorTurn } from "./turn";
 import { createSession, getSession, saveTurn, toClient } from "./store";
@@ -35,11 +35,15 @@ export function parseHistory(v: unknown): PastProblem[] {
   return out.slice(0, 5);
 }
 
-/** Anything a child types: word lists, then the kid-level model check. */
-async function blocked(text: string): Promise<boolean> {
+/**
+ * Anything a student types: word lists, then the model check. Grades K-5 get
+ * the stricter kid check; older students the general one, so ordinary
+ * biology or history homework isn't refused.
+ */
+async function blocked(text: string, grade: number): Promise<boolean> {
   const found = lint(text);
   if (found.explicit.length || found.profanity.length) return true;
-  return !(await checkRequest(text.slice(0, 2000), { level: "kid", kind: "tutor" })).allowed;
+  return !(await checkRequest(text.slice(0, 2000), { level: grade <= 5 ? "kid" : "teen", kind: "tutor" })).allowed;
 }
 
 export function registerKidTutorRoutes(app: Express): void {
@@ -56,9 +60,12 @@ export function registerKidTutorRoutes(app: Express): void {
     const difficulty = (["easier", "same", "harder"] as const).find((d) => d === req.body?.difficulty) as Difficulty | undefined;
     const history = parseHistory(req.body?.history);
     if (image && !IMAGE.test(image)) return res.status(422).json({ message: "That photo couldn't be read. Try a PNG or JPG." });
-    if ((text.trim() && await blocked(text)) || (skill && await blocked(skill))) return res.status(422).json({ message: KEEP_OUT });
+    const mode: TutorMode = req.body?.mode === "homework" ? "homework" : "tutor";
+    if ((text.trim() && await blocked(text, grade)) || (skill && await blocked(skill, grade))) return res.status(422).json({ message: KEEP_OUT });
 
-    const plan = await makePlan({ subject, grade, text, image, skill, difficulty, interests, history });
+    const made = await makePlan({ subject, grade, text, image, skill, difficulty, interests, history });
+    // Only problems the student gave us carry on to "next problem".
+    const plan = made && { ...made, mode, others: text.trim() || image ? made.others : [] };
     if (!plan) {
       // "notProblem": the page offers a lesson on what they typed instead.
       return text.trim() || image
@@ -68,6 +75,21 @@ export function registerKidTutorRoutes(app: Express): void {
     const messages: TutorMessage[] = [{ role: "tutor", text: plan.opening }];
     const id = await createSession({ subject, grade, plan, state: newState(), messages });
     res.json(toClient({ id, subject, grade, plan, state: newState(), messages }));
+  }));
+
+  // The next problem from the same homework. The remaining problems were read
+  // and safety-checked with the first, and stay on the server.
+  app.post("/api/kid-tutor/:id/next", kidTutorStartLimiter, safe(async (req, res) => {
+    const s = await getSession(String(req.params.id).slice(0, 40));
+    if (!s) return res.status(404).json({ message: EXPIRED });
+    const [next, ...rest] = s.plan.others ?? [];
+    if (!next) return res.status(409).json({ message: "That was the last problem. Great work!" });
+    const made = await makePlan({ subject: s.subject, grade: s.grade, text: next });
+    if (!made) return res.status(422).json({ message: "I couldn't read the next problem. Try typing it in." });
+    const plan = { ...made, mode: s.plan.mode, others: rest };
+    const messages: TutorMessage[] = [{ role: "tutor", text: plan.opening }];
+    const id = await createSession({ subject: s.subject, grade: s.grade, plan, state: newState(), messages });
+    res.json(toClient({ id, subject: s.subject, grade: s.grade, plan, state: newState(), messages }));
   }));
 
   app.get("/api/kid-tutor/:id", safe(async (req, res) => {
@@ -87,7 +109,7 @@ export function registerKidTutorRoutes(app: Express): void {
     const child: TutorMessage = { role: "child", text };
     let reply: TutorMessage;
     let state = s.state;
-    if (await blocked(text)) {
+    if (await blocked(text, s.grade)) {
       reply = { role: "tutor", text: "Let's keep our chat about the problem. Where were we?" };
       state = { ...state, turns: state.turns + 1 };
     } else {

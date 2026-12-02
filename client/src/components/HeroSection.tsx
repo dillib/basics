@@ -108,8 +108,9 @@ export default function HeroSection({
             custom={0.3}
             className="max-w-2xl mx-auto mb-8"
           >
-            <div role="tablist" aria-label="What do you want to do?" className="mb-3 inline-flex rounded-full border bg-card/80 p-1 text-sm">
+            <div role="tablist" aria-label="What do you want to do?" className="mb-3 inline-flex flex-wrap justify-center rounded-3xl border bg-card/80 p-1 text-sm sm:rounded-full">
               <span role="tab" aria-selected="true" className="rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground">Learn a topic</span>
+              <Link href="/homework" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Homework help</Link>
               <Link href="/test-prep" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Prep for a test</Link>
               <Link href="/tutor" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Tutor for kids</Link>
             </div>

@@ -31,6 +31,7 @@ import { reviewLesson } from "./safety";
 import { selectHealCandidates, acceptRewrite, type HealCandidate } from "./self-heal";
 import { sendEmail } from "./email";
 import { pool } from "./db";
+import { improveLessons, type ImproveOutcome } from "./lesson-qa";
 import type { Level } from "@shared/levels";
 
 const MAX_TRIAGE = Math.max(0, parseInt(process.env.HEAL_MAX_TRIAGE || "10", 10));
@@ -134,10 +135,18 @@ function reportHtml(rows: { c: HealCandidate; o: Outcome }[]): string {
   </div>`;
 }
 
+/** What lessons learned from readers' questions, for the nightly email. */
+function learnedHtml(items: ImproveOutcome[]): string {
+  if (!items.length) return "";
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  return `<h3 style="font:600 15px/1.4 sans-serif;margin:24px 0 8px;">Learned from readers' questions</h3><ul style="font:14px/1.5 sans-serif;padding-left:18px;">${items
+    .map((o) => `<li><a href="${SITE}/topic/${encodeURIComponent(o.slug)}">${esc(o.title)}</a>: ${o.questions} new question(s); "Students also asked" ${o.faqBefore} &rarr; ${o.faqAfter}. ${esc(o.summary)}</li>`)
+    .join("")}</ul>`;
+}
+
 async function main() {
   const candidates = selectHealCandidates(await storage.getFeedbackStats());
   console.log(`[Heal] ${candidates.length} lesson(s) over the feedback thresholds${DRY_RUN ? " (dry run)" : ""}; research=${process.env.PERPLEXITY_API_KEY ? "on" : "off"}.`);
-  if (!candidates.length) return;
 
   let rewrites = 0;
   const rows: { c: HealCandidate; o: Outcome }[] = [];
@@ -158,6 +167,15 @@ async function main() {
     rows.push({ c, o });
   }
 
+  // Then learn from what readers asked (server/lesson-qa.ts).
+  let learned: ImproveOutcome[] = [];
+  try {
+    learned = await improveLessons({ maxLessons: Math.max(0, parseInt(process.env.LEARN_MAX_LESSONS || "10", 10)), dryRun: DRY_RUN });
+  } catch (err) {
+    console.error("[LessonQA] learn step failed:", err);
+  }
+  if (!rows.length && !learned.length) return;
+
   const recipient = process.env.REPORT_EMAIL;
   if (!recipient) {
     console.log("[Heal] REPORT_EMAIL not set; skipping the email.");
@@ -165,8 +183,8 @@ async function main() {
   }
   await sendEmail({
     to: recipient,
-    subject: `BasicsTutor self-heal: ${rewrites} rewritten, ${rows.length - rewrites} reviewed`,
-    html: reportHtml(rows),
+    subject: `BasicsTutor self-heal: ${rewrites} rewritten, ${rows.length - rewrites} reviewed, ${learned.length} improved from questions`,
+    html: (rows.length ? reportHtml(rows) : "") + learnedHtml(learned),
   });
   console.log(`[Heal] Report sent to ${recipient}.`);
 }

@@ -20,6 +20,7 @@ const PLAN: TutorPlan = {
   answer: '15 stickers',
   misconceptions: ['adds instead of subtracting', 'subtracts 3 - 8 as 5'],
   opening: 'Let\'s figure this out together. Is Sam getting more stickers or fewer?',
+  others: [],
 };
 
 describe('kid tutor: plan parsing', () => {
@@ -157,7 +158,7 @@ describe('kid tutor API', () => {
 
   it('validates subject, grade and photo', async () => {
     expect((await post('/api/kid-tutor', { subject: 'chemistry', grade: 2 })).status).toBe(422);
-    expect((await post('/api/kid-tutor', { subject: 'math', grade: 12 })).status).toBe(422);
+    expect((await post('/api/kid-tutor', { subject: 'math', grade: 13 })).status).toBe(422);
     expect((await post('/api/kid-tutor', { subject: 'math', grade: 2, image: 'data:text/html;base64,AAAA' })).status).toBe(422);
   });
 
@@ -240,5 +241,39 @@ describe('kid tutor: remembering the child', () => {
   it('passes likes, history and difficulty to the planner, dropping unknown likes', async () => {
     await post('/api/kid-tutor', { subject: 'math', grade: 3, skill: 'regrouping', difficulty: 'harder', interests: ['space', 'hacking'], history: [{ skill: 'regrouping', effort: 'easy' }] });
     expect(makePlan).toHaveBeenCalledWith(expect.objectContaining({ interests: ['space'], difficulty: 'harder', history: [{ skill: 'regrouping', effort: 'easy' }] }));
+  });
+});
+
+describe('homework help', () => {
+  it('keeps the other problems on the sheet', () => {
+    const p = parsePlan({ usable: true, ...PLAN, others: ['2. 64 - 29 = ?', '', '3. 81 - 46 = ?'] });
+    expect(p?.others).toEqual(['2. 64 - 29 = ?', '3. 81 - 46 = ?']);
+  });
+
+  it('accepts grades up to 12 and older students get the teen safety check', async () => {
+    makePlan.mockResolvedValue({ ...PLAN, others: ['Q2', 'Q3'] });
+    const res = await post('/api/kid-tutor', { subject: 'science', grade: 10, text: 'How does meiosis differ from mitosis?', mode: 'homework' });
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ mode: 'homework', moreOnSheet: 2 });
+    expect(checkRequest).toHaveBeenCalledWith(expect.any(String), { level: 'teen', kind: 'tutor' });
+  });
+
+  it('only carries on problems the student gave us', async () => {
+    makePlan.mockResolvedValue({ ...PLAN, others: ['invented'] });
+    const body = await (await post('/api/kid-tutor', { subject: 'math', grade: 3 })).json();
+    expect(body.moreOnSheet).toBe(0);
+  });
+
+  it('starts the next problem from the same homework, then says when it was the last', async () => {
+    makePlan.mockResolvedValue({ ...PLAN, others: ['Q2', 'Q3'] });
+    const first = await (await post('/api/kid-tutor', { subject: 'math', grade: 3, text: 'Q1 Q2 Q3', mode: 'homework' })).json();
+    makePlan.mockResolvedValue({ ...PLAN, title: 'Second', others: ['ignored'] });
+    const second = await (await post(`/api/kid-tutor/${first.id}/next`, {})).json();
+    expect(makePlan).toHaveBeenLastCalledWith({ subject: 'math', grade: 3, text: 'Q2' });
+    expect(second).toMatchObject({ title: 'Second', mode: 'homework', moreOnSheet: 1 });
+    const third = await (await post(`/api/kid-tutor/${second.id}/next`, {})).json();
+    expect(third.moreOnSheet).toBe(0);
+    expect((await post(`/api/kid-tutor/${third.id}/next`, {})).status).toBe(409);
   });
 });

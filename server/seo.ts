@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import type { Topic, Principle } from "@shared/schema";
+import type { FaqItem } from "@shared/lesson-qa";
 import { isLevel, LEVEL_LABELS } from "@shared/levels";
 import { canonicalCategory, CANONICAL_ORDER } from "../client/src/lib/categories";
 import { lessonTitleTag, cleanLessonTitle, lessonByline } from "@shared/lessonTitle";
@@ -78,7 +79,7 @@ export function clampDescription(text: string, max = 155): string {
   return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:.\-–—]+$/, "") + "…";
 }
 
-export function buildTopicMeta(topic: Topic, baseUrl: string, principles: Principle[] = []): PageMeta {
+export function buildTopicMeta(topic: Topic, baseUrl: string, principles: Principle[] = [], faq: FaqItem[] = []): PageMeta {
   const url = `${baseUrl}/topic/${topic.slug}`;
   // Kid/Teen/Adult variants of the same title are separate indexable URLs --
   // without the level in the tag, they'd carry near-identical titles, which
@@ -152,7 +153,15 @@ export function buildTopicMeta(topic: Topic, baseUrl: string, principles: Princi
     // Per-topic 1200x630 share card (server/og-image.ts via /og/:slug).
     image,
     type: "article",
-    jsonLd: { "@context": "https://schema.org", "@graph": [lesson, breadcrumbs, org, founder] },
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        lesson, breadcrumbs, org, founder,
+        ...(faq.length
+          ? [{ "@type": "FAQPage", "@id": `${url}#students-asked`, mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }]
+          : []),
+      ],
+    },
   };
 }
 
@@ -227,7 +236,7 @@ export interface LessonLink {
 
 const lessonAnchor = (t: LessonLink) => `<a href="/topic/${encodeURIComponent(t.slug)}">${escapeHtml(cleanLessonTitle(t.title))}</a>`;
 
-export function renderContentSnapshot(topic: Topic, principles: Principle[], related: LessonLink[] = []): string {
+export function renderContentSnapshot(topic: Topic, principles: Principle[], related: LessonLink[] = [], faq: FaqItem[] = []): string {
   const badges = [
     topic.category,
     topic.difficulty,
@@ -263,6 +272,12 @@ export function renderContentSnapshot(topic: Topic, principles: Principle[], rel
       <ul class="list-disc pl-5 space-y-2">${steps.map((s) => `<li>${richText(s)}</li>`).join("")}</ul>
     </section>`
     : "";
+  const faqHtml = faq.length
+    ? `\n    <section class="mb-10">
+      <h2 class="text-xl font-semibold mb-3">Students also asked</h2>
+      ${faq.map((f) => `<h3 class="font-semibold mt-4 mb-1">${escapeHtml(f.q)}</h3>\n      <p class="text-foreground/90">${escapeHtml(f.a)}</p>`).join("\n      ")}
+    </section>`
+    : "";
   const sources = topicSources(topic);
   const sourcesHtml = sources.length
     ? `\n    <section class="mb-10">
@@ -295,7 +310,7 @@ export function renderContentSnapshot(topic: Topic, principles: Principle[], rel
       <p class="text-sm text-muted-foreground mb-3">${escapeHtml(lessonByline(topic))} · <a href="/about#how-lessons-are-made">How we make lessons</a></p>
       <div class="flex flex-wrap items-center gap-3">${badges}</div>
     </header>
-${sections}${stepsHtml}${sourcesHtml}${relatedHtml}
+${sections}${stepsHtml}${faqHtml}${sourcesHtml}${relatedHtml}
   </main>`;
 }
 
@@ -327,6 +342,10 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   "/pricing": { title: "Pricing: Free During Early Access | BasicsTutor", description: "BasicsTutor is free while it's early. No credit card needed to start learning." },
   "/terms": { title: "Terms of Service | BasicsTutor", description: "The plain-language terms for using BasicsTutor." },
   "/privacy": { title: "Privacy Policy | BasicsTutor", description: "What BasicsTutor collects, why, and the choices you have." },
+  "/homework": {
+    title: "Free Homework Help, Step by Step | BasicsTutor",
+    description: "Snap or type your homework. A patient tutor guides you through each problem with questions and hints, K-12 math, science, reading, writing and more.",
+  },
   "/tutor": {
     title: "Free AI Tutor for Kids: Math, Reading, Writing | BasicsTutor",
     description: "A patient one-on-one tutor for kids K-8. It asks questions and gives hints so your child works it out, never just the answer. No sign-up.",
@@ -482,6 +501,17 @@ export function renderTestPrepSnapshot(): string {
     </ul>`);
 }
 
+export function renderHomeworkSnapshot(): string {
+  return page("Stuck on homework? Work it out, step by step.",
+    "Take a photo of your homework or type the question. A patient tutor guides you through it one step at a time, so you understand it, not just finish it. Kindergarten to grade 12, free, no sign-up.",
+    `    <ul class="list-disc pl-5 space-y-1">
+      <li><strong>Any subject.</strong> Math, science, reading, writing and social studies.</li>
+      <li><strong>Your whole worksheet.</strong> Snap the page and work through each problem in turn.</li>
+      <li><strong>Learn it, don't copy it.</strong> The tutor asks questions and gives hints that get more specific only when you need them. It never just hands over the answer.</li>
+      <li><strong>Private.</strong> No accounts. Photos are read once and not kept; sessions are deleted after 30 days.</li>
+    </ul>`);
+}
+
 export function renderTutorSnapshot(): string {
   return page("A tutor that helps your child work it out.",
     "One-on-one help with math, reading and writing for kindergarten to grade 8. The tutor asks questions and gives hints one step at a time, so your child does the thinking. Free, no sign-up.",
@@ -504,6 +534,7 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 
 - [Topic Library](${baseUrl}/topics): every lesson, grouped by field
 - [The Method](${baseUrl}/why): how BasicsTutor teaches
+- [Homework help](${baseUrl}/homework): step-by-step help with homework, K-12, from a photo or typed question; guides with hints instead of giving answers
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 
 ${sections}

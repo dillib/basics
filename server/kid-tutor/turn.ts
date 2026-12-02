@@ -66,6 +66,8 @@ const HINT_LADDER = [
 const SUBJECT_TURN_RULES: Record<Subject, string> = {
   math: "Check the child's numbers against the plan; a different but valid method is fine if the result is right. If wrong, find WHICH misconception (see the list) and ask a question that lets them see it themselves.",
   reading: "Answers must be supported by the passage: ask \"where does it say that?\" when they guess. If a message looks like a read-aloud transcript (speech-to-text), compare it with the expected sentence and gently point out at most one missed or swapped word; speech-to-text makes its own mistakes, so never scold over one word.",
+  science: "For calculations, check numbers and units against the plan like math. For concepts, accept correct ideas in the student's own words; if a misconception shows up, ask a question (or suggest a quick thought experiment) that lets them test it.",
+  social_studies: "Accept correct answers in the student's own words. Ask for the evidence (\"what in the text or what fact makes you say that?\"). For opinion questions, never push your view: help them back up THEIR view with evidence.",
   writing: "The child does ALL the writing. You may offer a sentence starter (3-5 words) or a choice between two ideas, never a full sentence of theirs. Respond to what they wrote first (name something specific that works), then ONE thing to improve. Don't fix spelling silently; at most, point to one word to check.",
 };
 
@@ -164,7 +166,8 @@ export async function tutorTurn(subject: Subject, grade: Grade, plan: TutorPlan,
   }, parseTurn);
 
   let out = (await call())?.data ?? null;
-  if (out && subject === "math" && !finishes(out, plan, state) && leaksAnswer(out.say, plan, state, childSaid)) {
+  // Any subject with a definite answer: the number guard (a no-op when the answer has no numbers).
+  if (out && subject !== "writing" && !finishes(out, plan, state) && leaksAnswer(out.say, plan, state, childSaid)) {
     out = (await call("IMPORTANT: your last draft gave away the answer. Rewrite it so the child works it out: ask a guiding question instead."))?.data ?? null;
     if (out && leaksAnswer(out.say, plan, state, childSaid)) out = { ...out, say: "Let's take it one small step at a time. What do you think we should do first here?", advance: false, reached: 0 };
   }

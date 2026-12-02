@@ -39,12 +39,16 @@ import { config } from "./config";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
-import { deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
+import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt } from "./seo";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
 import { getOrCreateDeepDive, getStoredDeepDive } from "./deep-dive";
+import { answerQuestion, getFaq, rateAnswer, saveQuestion } from "./lesson-qa";
+import { getOrFindPhotos, getStoredPhotos, reportPhoto } from "./photos";
+import { spendLevel } from "./ai-spend";
+import { LESSON_QA_LIMITS } from "@shared/lesson-qa";
 import { renderTopicOgImage } from "./og-image";
 import Stripe from "stripe";
 
@@ -309,7 +313,7 @@ export async function registerRoutes(
   app.get('/sitemap.xml', async (req, res) => {
     try {
       const base = publicBaseUrl(req);
-      const staticPaths = ['/', '/topics', '/tutor', '/test-prep', '/why', '/about', '/help', '/pricing', '/support', '/contact', '/terms', '/privacy'];
+      const staticPaths = ['/', '/topics', '/homework', '/tutor', '/test-prep', '/why', '/about', '/help', '/pricing', '/support', '/contact', '/terms', '/privacy'];
       const entries: { loc: string; lastmod?: Date | null }[] = staticPaths.map((p) => ({
         loc: `${base}${p}`,
       }));
@@ -518,6 +522,79 @@ export async function registerRoutes(
     } catch (error) {
       console.error("[DeepDive] write failed:", (error as Error)?.message);
       res.json({ deeper: null, message: "Something went wrong. Please try again." });
+    }
+  });
+
+  // Photo references (server/photos.ts). GET reads the cache; POST chooses
+  // them the first time (rate-limited); a report hides a photo at once.
+  const photoTopic = async (req: Request, res: Response) => {
+    const topic = await storage.getTopic(String(req.params.topicId));
+    if (!topic || isBlocked(topic)) { res.status(404).json({ message: "Lesson not found" }); return null; }
+    return topic;
+  };
+  app.get('/api/topics/:topicId/photos', async (req: Request, res: Response) => {
+    try {
+      if (!(await photoTopic(req, res))) return;
+      const photos = await getStoredPhotos(String(req.params.topicId));
+      res.json(photos ? { photos } : { photos: null, pending: true });
+    } catch {
+      res.json({ photos: [] });
+    }
+  });
+  app.post('/api/topics/:topicId/photos', photosLimiter, async (req: Request, res: Response) => {
+    try {
+      if (!(await photoTopic(req, res))) return;
+      res.json({ photos: (await getOrFindPhotos(String(req.params.topicId))) ?? [] });
+    } catch (error) {
+      console.error("[Photos] failed:", (error as Error)?.message);
+      res.json({ photos: [] });
+    }
+  });
+  app.post('/api/topics/:topicId/photos/report', feedbackLimiter, async (req: Request, res: Response) => {
+    try {
+      const url = typeof req.body?.url === "string" ? req.body.url.slice(0, 600) : "";
+      if (!url) return res.status(422).json({ message: "Which photo?" });
+      res.json({ ok: await reportPhoto(String(req.params.topicId), url) });
+    } catch {
+      res.json({ ok: false });
+    }
+  });
+
+  // Follow-up questions (server/lesson-qa.ts): anyone can ask, no sign-in.
+  app.get('/api/topics/:topicId/faq', async (req: Request, res: Response) => {
+    try {
+      res.json({ items: await getFaq(String(req.params.topicId)) });
+    } catch {
+      res.json({ items: [] });
+    }
+  });
+  app.post('/api/topics/:topicId/ask', lessonAskLimiter, async (req: Request, res: Response) => {
+    try {
+      const question = typeof req.body?.question === "string" ? req.body.question.trim().slice(0, LESSON_QA_LIMITS.questionChars) : "";
+      if (question.length < 3) return res.status(422).json({ message: "Type your question first." });
+      const topic = await storage.getTopic(String(req.params.topicId));
+      if (!topic || isBlocked(topic)) return res.status(404).json({ message: "Lesson not found" });
+      // Same gate as search and the tutor; Kids lessons get the stricter check.
+      const gate = await checkRequest(question, { kind: "tutor", level: topic.level === "kid" ? "kid" : undefined });
+      if (!gate.allowed) return res.status(422).json({ message: "I can only help with questions about this lesson. What would you like to understand better?" });
+      if ((await spendLevel()) === "hard_limit") return res.status(503).json({ message: "Questions are paused for a little while. Try the Go deeper sections, or come back later." });
+      const principles = await storage.getPrinciplesByTopic(topic.id);
+      const r = await answerQuestion(topic, principles, question);
+      if (!r) return res.status(502).json({ message: "I couldn't answer that just now. Please try again." });
+      if (!r.onTopic) return res.json({ answer: r.answer, followUps: [] });
+      const id = await saveQuestion(topic.id, question, r.answer).catch(() => undefined);
+      res.json({ ...(id ? { id } : {}), answer: r.answer, followUps: r.followUps });
+    } catch (error) {
+      console.error("[LessonQA] ask failed:", (error as Error)?.message);
+      if (!res.headersSent) res.status(500).json({ message: "Something went wrong. Please try again." });
+    }
+  });
+  app.post('/api/lesson-questions/:id/rate', viewLimiter, async (req: Request, res: Response) => {
+    try {
+      if (typeof req.body?.helpful !== "boolean") return res.status(422).json({ message: "helpful must be true or false" });
+      res.json({ ok: await rateAnswer(String(req.params.id).slice(0, 64), req.body.helpful) });
+    } catch {
+      res.json({ ok: false });
     }
   });
 

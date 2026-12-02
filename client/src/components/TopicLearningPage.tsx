@@ -44,6 +44,8 @@ import ReferenceSheetGenerator from "./ReferenceSheetGenerator";
 import CertificateGenerator from "./CertificateGenerator";
 import ConceptVisual from "./visuals/ConceptVisual";
 import GoDeeper from "./GoDeeper";
+import LessonQA from "./LessonQA";
+import PhotoReferences from "./PhotoReferences";
 import TopicCover from "./TopicCover";
 import QualityBadge from "./QualityBadge";
 import InlineText, { plainText } from "./InlineText";
@@ -920,6 +922,10 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
         </div>
       </div>
+
+      <PhotoReferences topicId={topic.id} principleTitles={[...principles].sort((a, b) => a.orderIndex - b.orderIndex).map((p) => p.title)} />
+
+      <LessonQA topicId={topic.id} />
 
       {Array.isArray(topic.practicalSteps) && topic.practicalSteps.length > 0 && (
         <section className="border-t border-border bg-muted/40">

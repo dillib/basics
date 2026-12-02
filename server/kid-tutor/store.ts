@@ -37,6 +37,8 @@ export function toClient(s: StoredSession): ClientTutorSession {
     turnsLeft: Math.max(0, KID_TUTOR_LIMITS.turns - s.state.turns),
     ...(s.state.done && s.state.recap ? { recap: s.state.recap } : {}),
     ...(s.state.done ? { effort: effortFor(s.state.misses ?? 0) } : {}),
+    mode: s.plan.mode ?? "tutor",
+    moreOnSheet: s.plan.others?.length ?? 0,
   };
 }
 

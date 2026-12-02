@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
-import { ArrowLeft, Loader2, Mic, MicOff, PartyPopper, RotateCcw, Send, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Mic, MicOff, PartyPopper, RotateCcw, Send, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KID_TUTOR_LIMITS, SUBJECT_LABELS, gradeName, nextDifficulty, type ClientTutorSession, type TutorMessage } from "@shared/kid-tutor";
-import { getSession, loadPrefs, rememberFinished, savePrefs, sendMessage, startSession } from "@/lib/kidTutorSessions";
+import { getSession, loadPrefs, nextProblem, rememberFinished, savePrefs, sendMessage, startSession } from "@/lib/kidTutorSessions";
 import { canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
 
 const QUICK = ["I'm stuck", "Can you say it another way?", "Why does that work?"];
@@ -21,6 +21,7 @@ export default function TutorSession() {
   const [starting, setStarting] = useState(false);
   const [readAloud, setReadAloud] = useState<boolean | null>(null);
   const spoken = useRef(0);
+  const home = s?.mode === "homework" ? "/homework" : "/tutor";
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const before = useRef("");
@@ -81,9 +82,22 @@ export default function TutorSession() {
     }
   }
 
+  async function nextOnSheet() {
+    if (!s) return;
+    setStarting(true);
+    setError(null);
+    try {
+      setLocation(`/tutor/${(await nextProblem(s.id)).id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
   async function another(sameSkill: boolean) {
     if (!s) return;
-    if (!sameSkill) return setLocation("/tutor");
+    if (!sameSkill) return setLocation(home);
     setStarting(true);
     setError(null);
     try {
@@ -107,7 +121,7 @@ export default function TutorSession() {
     return (
       <main className="container mx-auto max-w-2xl px-4 py-20 text-center">
         <p className="mb-6 text-lg">{loadError}</p>
-        <Button asChild><Link href="/tutor">Start a new one</Link></Button>
+        <Button asChild><Link href={home}>Start a new one</Link></Button>
       </main>
     );
   }
@@ -121,8 +135,8 @@ export default function TutorSession() {
   return (
     <main className="container mx-auto flex max-w-3xl flex-col px-4 pb-6 pt-6">
       <div className="mb-4 flex items-center gap-2">
-        <Link href="/tutor" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Tutor
+        <Link href={home} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> {s.mode === "homework" ? "Homework help" : "Tutor"}
         </Link>
         <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{SUBJECT_LABELS[s.subject]} · {gradeName(s.grade)}</span>
         <div className="ml-auto flex items-center gap-2">
@@ -180,8 +194,14 @@ export default function TutorSession() {
           <p className="mb-4 text-sm text-muted-foreground">
             {s.effort === "easy" ? "That was quick. You're ready for a challenge." : s.effort === "hard" ? "That one was tough, and you kept going. That's how your brain gets stronger." : "You worked through it step by step."}
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" onClick={() => another(true)} disabled={starting}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {s.moreOnSheet > 0 && (
+              <Button size="lg" onClick={nextOnSheet} disabled={starting}>
+                {starting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ArrowRight className="mr-2 h-5 w-5" />}
+                Next problem on your homework ({s.moreOnSheet} left)
+              </Button>
+            )}
+            <Button size="lg" variant={s.moreOnSheet > 0 ? "outline" : "default"} onClick={() => another(true)} disabled={starting}>
               {starting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <RotateCcw className="mr-2 h-5 w-5" />}
               {s.effort === "easy" ? "Try a harder one" : s.effort === "hard" ? "Try one more, a bit easier" : "Another one like this"}
             </Button>
@@ -197,7 +217,7 @@ export default function TutorSession() {
       ) : s.turnsLeft <= 0 ? (
         <section className="mt-6 rounded-2xl border bg-card p-5 text-center">
           <p className="mb-4">That was a long session. Take a little break, then start a fresh one!</p>
-          <Button asChild><Link href="/tutor">Start a new one</Link></Button>
+          <Button asChild><Link href={home}>Start a new one</Link></Button>
         </section>
       ) : (
         <div className="sticky bottom-0 mt-6 bg-background/95 pb-2 pt-3 backdrop-blur">

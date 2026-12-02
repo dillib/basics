@@ -18,7 +18,7 @@ export type LlmTask =
   | "clarify" | "quick_preview" | "source_check"
   | "test_prep_parse" | "test_prep_group" | "test_prep_prepare" | "test_prep_verify" | "test_prep_grade"
   | "kid_tutor_plan" | "kid_tutor_turn"
-  | "deep_dive";
+  | "deep_dive" | "lesson_answer" | "lesson_faq" | "photo_queries" | "photo_check";
 
 const ROUTES: Record<LlmTask, Provider[]> = {
   clarify: ["mercury", "gemini"],
@@ -39,6 +39,12 @@ const ROUTES: Record<LlmTask, Provider[]> = {
   kid_tutor_turn: ["gemini"],
   // "Go deeper" on a principle (server/deep-dive.ts): long-form, like lessons.
   deep_dive: ["gemini"],
+  // Reader follow-up questions and the nightly "Students also asked" update (server/lesson-qa.ts).
+  lesson_answer: ["gemini"],
+  lesson_faq: ["gemini"],
+  // Photo references (server/photos.ts): search queries, then a vision check of every candidate.
+  photo_queries: ["mercury", "gemini"],
+  photo_check: ["gemini"],
 };
 
 export const MERCURY_MODEL = process.env.INCEPTION_MODEL || "mercury-2.5";

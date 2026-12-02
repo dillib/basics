@@ -137,7 +137,12 @@ app.use((req, res, next) => {
           .then(() => import("./kid-tutor/store"))
           .then(({ purgeExpiredSessions }) => purgeExpiredSessions())
           .then((n) => { if (n) log(`[KidTutor] purged ${n} expired session(s)`); })
-          .catch((err) => console.warn("[KidTutor] purge failed:", err?.message));
+          .catch((err) => console.warn("[KidTutor] purge failed:", err?.message))
+          // Raw reader questions on lessons: 90 days (server/lesson-qa.ts).
+          .then(() => import("./lesson-qa"))
+          .then(({ purgeOldQuestions }) => purgeOldQuestions())
+          .then((n) => { if (n) log(`[LessonQA] purged ${n} old question(s)`); })
+          .catch((err) => console.warn("[LessonQA] purge failed:", err?.message));
         purge();
         setInterval(purge, 24 * 60 * 60 * 1000).unref();
       }
