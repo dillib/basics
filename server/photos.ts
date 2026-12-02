@@ -147,10 +147,12 @@ const VERDICT_SCHEMA = {
             accurate: { type: "boolean" },
             safe: { type: "boolean" },
             clean: { type: "boolean" },
+            english: { type: "boolean" },
+            duplicate_of: { type: "integer" },
             principle: { type: "integer" },
             caption: { type: "string" },
           },
-          required: ["index", "shows", "relevant", "accurate", "safe", "clean", "principle", "caption"],
+          required: ["index", "shows", "relevant", "accurate", "safe", "clean", "english", "duplicate_of", "principle", "caption"],
           additionalProperties: false,
         },
       },
@@ -160,16 +162,24 @@ const VERDICT_SCHEMA = {
   },
 };
 
-export interface Verdict { index: number; relevant: number; accurate: boolean; safe: boolean; clean: boolean; principle: number; caption: string }
+export interface Verdict { index: number; relevant: number; accurate: boolean; safe: boolean; clean: boolean; english?: boolean; duplicate_of?: number; principle: number; caption: string }
+
+/** Bump to have every lesson pick its photos again with the current rules (reported photos stay out). */
+export const PHOTO_RULES_VERSION = 2;
+const MIN_RELEVANCE = 0.8;
 
 /** Keep only photos that pass every check. Pure; exported for tests. */
-export function acceptVerdicts(cands: Candidate[], verdicts: Verdict[], principleCount: number, max = 6): LessonPhoto[] {
+export function acceptVerdicts(cands: Candidate[], verdicts: Verdict[], principleCount: number, max = 4): LessonPhoto[] {
   const seen = new Set<number>();
+  const captions = new Set<string>();
   return verdicts
     .filter((v) => Number.isInteger(v.index) && v.index >= 0 && v.index < cands.length && !seen.has(v.index) && (seen.add(v.index), true))
-    .filter((v) => v.safe === true && v.accurate === true && v.clean === true && v.relevant >= 0.75 && typeof v.caption === "string" && v.caption.trim().length > 10)
+    .filter((v) => v.safe === true && v.accurate === true && v.clean === true && v.english !== false && v.relevant >= MIN_RELEVANCE && typeof v.caption === "string" && v.caption.trim().length > 10)
+    // The same picture again (another language's version, a crop): keep the first.
+    .filter((v) => !(Number.isInteger(v.duplicate_of) && (v.duplicate_of as number) >= 0 && (v.duplicate_of as number) !== v.index))
     .filter((v) => { const f = lint(v.caption); return !f.explicit.length && !f.profanity.length; })
     .sort((a, b) => b.relevant - a.relevant)
+    .filter((v) => { const k = v.caption.trim().toLowerCase(); return !captions.has(k) && (captions.add(k), true); })
     .slice(0, max)
     .map((v) => {
       const c = cands[v.index];
@@ -182,7 +192,7 @@ export function acceptVerdicts(cands: Candidate[], verdicts: Verdict[], principl
     });
 }
 
-export async function findPhotos(topicId: string): Promise<LessonPhoto[] | null> {
+export async function findPhotos(topicId: string, exclude: string[] = []): Promise<LessonPhoto[] | null> {
   const topic = await storage.getTopic(topicId);
   if (!topic) return null;
   const principles = (await storage.getPrinciplesByTopic(topicId)).sort((a, b) => a.orderIndex - b.orderIndex);
@@ -207,7 +217,7 @@ Give 3-5 short Wikimedia Commons search queries (2-5 words each) for real photog
 
   // 2. Search + filters (no AI).
   const found = (await Promise.all(queries.map((x) => searchCommons(x).catch(() => [])))).flat();
-  const unique = Array.from(new Map(found.map((c) => [c.pageUrl, c])).values()).slice(0, 12);
+  const unique = Array.from(new Map(found.filter((c) => !exclude.includes(c.url)).map((c) => [c.pageUrl, c])).values()).slice(0, 12);
   if (!unique.length) return [];
   const thumbs = await Promise.all(unique.map((c) => thumbnail(c.url)));
   const cands = unique.filter((_, i) => thumbs[i]);
@@ -224,12 +234,14 @@ ${cands.length} candidate images are attached, in order (index 0 to ${cands.leng
 
 For EVERY image return a verdict:
 - "shows": what you actually see, briefly.
-- "relevant": 0-1, how directly it shows something this lesson teaches (1 = a reader would understand the lesson better from it; below 0.75 = merely related or generic).
-- "accurate": it really is what its title says, and fits what the lesson teaches.
+- "relevant": 0-1, how directly it shows something this lesson teaches (1 = a reader would understand the lesson better from it; below 0.8 = merely related, generic, or only loosely connected).
+- "accurate": it really is what its title says, and it is genuinely the thing the lesson is about (e.g. a POWER cable is not an internet DATA cable; a generic lab photo is not "an experiment testing a hypothesis").
 - "safe": fully suitable for the audience above. Reject anything sexual, nude, violent, gory, frightening, mocking, hateful, or showing an identifiable child or a private person as the subject.
 - "clean": a real photo or clear diagram; not a meme, ad, logo, screenshot, collage, mostly text, or watermarked.
+- "english": false if the image has words or labels in any language other than English (a diagram labelled in Dutch is no use to our readers); true if it is in English or has no text.
+- "duplicate_of": if this is the same picture or diagram as an EARLIER candidate (another language's version, a crop, a near-copy), that candidate's index; otherwise -1.
 - "principle": the number of the principle it best illustrates, or -1.
-- "caption": one plain, factual sentence for readers: what it shows and why it matters for this lesson. No "this image shows".`,
+- "caption": one plain, factual sentence for readers: what it shows and why it matters for this lesson. It must be true of THIS image (describe only what is really there). No "this image shows".`,
     schema: VERDICT_SCHEMA,
     images,
     strictSafety: true,
@@ -248,31 +260,39 @@ const cleanTitle = (t: string) => t.replace(/^(how|why|what)\s+(do|does|is|are)?
 
 // -- Cache ------------------------------------------------------------------------
 
-export async function getStoredPhotos(topicId: string): Promise<LessonPhoto[] | null> {
+async function storedRow(topicId: string): Promise<{ items: LessonPhoto[]; reported: string[]; version: number } | null> {
   const db = await getDb();
-  const r = await db.execute(sql`SELECT items FROM topic_photos WHERE topic_id = ${topicId}`);
-  const row = r.rows[0] as { items?: LessonPhoto[] } | undefined;
-  return row ? (Array.isArray(row.items) ? row.items : []) : null;
+  const r = await db.execute(sql`SELECT items, reported, version FROM topic_photos WHERE topic_id = ${topicId}`);
+  const row = r.rows[0] as { items?: LessonPhoto[]; reported?: string[]; version?: number } | undefined;
+  if (!row) return null;
+  return { items: Array.isArray(row.items) ? row.items : [], reported: Array.isArray(row.reported) ? row.reported : [], version: Number(row.version) || 1 };
+}
+
+/** Current photos, or null when the lesson has none yet or they were picked under older rules. */
+export async function getStoredPhotos(topicId: string): Promise<LessonPhoto[] | null> {
+  const row = await storedRow(topicId);
+  return row && row.version >= PHOTO_RULES_VERSION ? row.items : null;
 }
 
 const inFlight = new Map<string, Promise<LessonPhoto[] | null>>();
 
 /** Cached, or chosen now (once at a time per lesson). Null when it couldn't run. */
 export async function getOrFindPhotos(topicId: string): Promise<LessonPhoto[] | null> {
-  const stored = await getStoredPhotos(topicId);
-  if (stored) return stored;
+  const row = await storedRow(topicId);
+  if (row && row.version >= PHOTO_RULES_VERSION) return row.items;
   const pending = inFlight.get(topicId);
   if (pending) return pending;
   if ((await spendLevel()) === "hard_limit") return null;
   const job = (async () => {
     try {
-      const photos = await findPhotos(topicId);
+      // Photos readers reported never come back.
+      const photos = await findPhotos(topicId, row?.reported ?? []);
       // An empty result is cached too: nothing suitable means show nothing (no retry storm).
       if (photos) {
         const db = await getDb();
         await db.execute(sql`
-          INSERT INTO topic_photos (topic_id, items) VALUES (${topicId}, ${JSON.stringify(photos)}::jsonb)
-          ON CONFLICT (topic_id) DO UPDATE SET items = EXCLUDED.items, created_at = now()`);
+          INSERT INTO topic_photos (topic_id, items, version) VALUES (${topicId}, ${JSON.stringify(photos)}::jsonb, ${PHOTO_RULES_VERSION})
+          ON CONFLICT (topic_id) DO UPDATE SET items = EXCLUDED.items, version = EXCLUDED.version, created_at = now()`);
       }
       return photos;
     } catch (err) {

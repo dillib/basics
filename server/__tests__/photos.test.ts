@@ -45,7 +45,7 @@ describe('photo references: what the vision check must say', () => {
   const ok = { relevant: 0.9, accurate: true, safe: true, clean: true, principle: 1, caption: 'Red blood cells carry oxygen around the body.' };
   it('keeps only photos that pass every check, best first, with the principle', () => {
     const photos = acceptVerdicts(cands, [
-      { index: 0, ...ok, relevant: 0.8 },
+      { index: 0, ...ok, relevant: 0.8, caption: 'Blood cells seen under a light microscope.' },
       { index: 1, ...ok, safe: false },
       { index: 2, ...ok, relevant: 0.5 },
       { index: 3, ...ok, relevant: 0.95, principle: 9 },
@@ -55,6 +55,20 @@ describe('photo references: what the vision check must say', () => {
     expect(photos.map((p) => p.url)).toEqual([cands[3].url, cands[0].url]);
     expect(photos[0].principle).toBeUndefined(); // 9 isn't a principle
     expect(photos[1].principle).toBe(1);
+  });
+  it('rejects non-English labels and duplicates, and repeated captions', () => {
+    expect(acceptVerdicts(cands, [
+      { index: 0, ...ok, english: false },
+      { index: 1, ...ok, duplicate_of: -1 },
+      { index: 2, ...ok, duplicate_of: 1 },
+      { index: 3, ...ok, relevant: 0.85 }, // same caption as index 1
+    ], 3).map((p) => p.url)).toEqual([cands[1].url]);
+  });
+  it('shows at most 4, and needs relevance 0.8', () => {
+    const many = filterCandidates(['a', 'b', 'c', 'd', 'e', 'f'].map((t) => page(t))) as Candidate[];
+    const vs = many.map((_, i) => ({ index: i, ...ok, caption: `A distinct, useful caption number ${i}.` }));
+    expect(acceptVerdicts(many, vs, 3)).toHaveLength(4);
+    expect(acceptVerdicts(many, [{ index: 0, ...ok, relevant: 0.78 }], 3)).toEqual([]);
   });
   it('rejects unclean, inaccurate or uncaptioned photos', () => {
     expect(acceptVerdicts(cands, [

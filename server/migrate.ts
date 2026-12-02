@@ -107,6 +107,8 @@ async function migrate() {
         reported JSONB NOT NULL DEFAULT '[]',
         created_at TIMESTAMP NOT NULL DEFAULT now()
       );
+      -- Which photo rules picked them (server/photos.ts PHOTO_RULES_VERSION).
+      ALTER TABLE topic_photos ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
 
       -- Reader follow-up questions on lessons (server/lesson-qa.ts): no user
       -- id kept; deleted after 90 days. helpful: 1 / -1 / null (not rated).
