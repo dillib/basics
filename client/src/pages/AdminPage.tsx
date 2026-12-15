@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import AdminFeedback from "@/components/admin/AdminFeedback";
 import AdminTraffic from "@/components/admin/AdminTraffic";
+import AdminAccess, { errorText } from "@/components/admin/AdminAccess";
+import AdminWaitlist from "@/components/admin/AdminWaitlist";
 import { format, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import type { User, Topic, TopicPurchase, SupportRequest, SupportMessage } from "@shared/schema";
 
@@ -261,7 +263,7 @@ function AdminOverview() {
   );
 }
 
-function AdminUsers() {
+function AdminUsers({ canManageAdmins }: { canManageAdmins: boolean }) {
   const { toast } = useToast();
   const [page, setPage] = useState(0);
   const limit = 20;
@@ -294,8 +296,8 @@ function AdminUsers() {
       });
       toast({ title: "User updated", description: "Admin status changed successfully." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update user.", variant: "destructive" });
+    onError: (err) => {
+      toast({ title: "Couldn't change admin access", description: errorText(err), variant: "destructive" });
     },
   });
 
@@ -398,7 +400,8 @@ function AdminUsers() {
                     onCheckedChange={(checked) => 
                       toggleAdminMutation.mutate({ userId: user.id, isAdmin: checked })
                     }
-                    disabled={toggleAdminMutation.isPending}
+                    disabled={!canManageAdmins || toggleAdminMutation.isPending}
+                    title={canManageAdmins ? undefined : "Only the owner can change admin access"}
                     data-testid={`toggle-admin-${user.id}`}
                   />
                 </TableCell>
@@ -1217,7 +1220,7 @@ export default function AdminPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
 
-  const { data: adminCheck, isLoading: adminCheckLoading } = useQuery<{ isAdmin: boolean }>({
+  const { data: adminCheck, isLoading: adminCheckLoading } = useQuery<{ isAdmin: boolean; isOwner?: boolean }>({
     queryKey: ['/api/admin/check'],
     enabled: isAuthenticated,
   });
@@ -1294,7 +1297,7 @@ export default function AdminPage() {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-7 max-w-4xl">
+        <TabsList className="flex h-auto w-full max-w-5xl flex-wrap justify-start">
           <TabsTrigger value="overview" data-testid="tab-overview">
             Overview
           </TabsTrigger>
@@ -1316,6 +1319,14 @@ export default function AdminPage() {
           <TabsTrigger value="traffic" data-testid="tab-traffic">
             Traffic
           </TabsTrigger>
+          <TabsTrigger value="waitlist" data-testid="tab-waitlist">
+            Waitlist
+          </TabsTrigger>
+          {adminCheck.isOwner && (
+            <TabsTrigger value="access" data-testid="tab-access">
+              Access
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="overview" id="overview">
@@ -1323,7 +1334,7 @@ export default function AdminPage() {
         </TabsContent>
 
         <TabsContent value="users" id="users">
-          <AdminUsers />
+          <AdminUsers canManageAdmins={adminCheck.isOwner === true} />
         </TabsContent>
 
         <TabsContent value="topics" id="topics">
@@ -1345,6 +1356,16 @@ export default function AdminPage() {
         <TabsContent value="traffic" id="traffic">
           <AdminTraffic />
         </TabsContent>
+
+        <TabsContent value="waitlist" id="waitlist">
+          <AdminWaitlist />
+        </TabsContent>
+
+        {adminCheck.isOwner && (
+          <TabsContent value="access" id="access">
+            <AdminAccess />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

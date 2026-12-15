@@ -7,6 +7,7 @@ import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
 import { users } from "@shared/schema";
 import type { AuthenticatedRequest } from "./types";
+import { isOwnerEmail } from "./admin-access";
 
 export function setupAuth(app: Express) {
   const pgStore = connectPg(session);
@@ -54,9 +55,8 @@ export function setupAuth(app: Express) {
             const email = profile.emails?.[0]?.value;
             const googleId = profile.id;
 
-            // Auto-promote admin based on environment variable
-            const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean);
-            const isAdmin = email ? adminEmails.includes(email) : false;
+            // Owners (ADMIN_EMAILS) are always admins. See admin-access.ts.
+            const isAdmin = isOwnerEmail(email);
 
             const user = await storage.upsertUser({
               id: googleId, // Use Google ID as stable ID

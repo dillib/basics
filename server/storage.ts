@@ -143,6 +143,7 @@ export interface IStorage {
   
   // Admin Users (for assignment dropdown)
   getAdminUsers(): Promise<User[]>;
+  getUserByEmail(email: string): Promise<User | undefined>;
 
   // Generation Jobs (async topic generation)
   createGenerationJob(job: InsertGenerationJob): Promise<GenerationJob>;
@@ -1119,6 +1120,13 @@ export class DatabaseStorage implements IStorage {
   // Admin Users
   async getAdminUsers(): Promise<User[]> {
     return db.select().from(users).where(eq(users.isAdmin, true));
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users)
+      .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`)
+      .limit(1);
+    return user || undefined;
   }
 
   // Generation Jobs

@@ -7,7 +7,7 @@ import { generateQuickTopic } from "./fastAI";
 import { processGenerationJob } from "./generation";
 import { getUncachableStripeClient } from "./stripeClient";
 import { type AuthenticatedRequest, type StripeWebhookRequest } from "./types";
-import { handleError, Errors } from "./errors";
+import { handleError, Errors, AppError } from "./errors";
 import {
   validate,
   SupportRequestSchema,
@@ -36,6 +36,7 @@ import { applySm2, nextMasteryScore, MASTERED_THRESHOLD } from "./spaced-repetit
 import { verifyUnsubscribe } from "./email-unsubscribe";
 import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
+import { accessFor, isOwnerEmail } from "./admin-access";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
@@ -121,8 +122,8 @@ const isAdmin = async (req: Request, res: Response, next: NextFunction) => {
     const userId = (req as AuthenticatedRequest).user?.claims?.sub;
     if (!userId) throw Errors.unauthorized();
 
-    const user = await storage.getUser(userId);
-    if (!user || !user.isAdmin) {
+    const access = await accessFor(userId);
+    if (!access.isAdmin) {
       throw Errors.forbidden("Admin access required");
     }
     next();
@@ -135,8 +136,7 @@ const isAdmin = async (req: Request, res: Response, next: NextFunction) => {
 async function isAdminRequest(req: Request): Promise<boolean> {
   const userId = (req as AuthenticatedRequest).user?.claims?.sub;
   if (!userId) return false;
-  const user = await storage.getUser(userId);
-  return !!user?.isAdmin;
+  return (await accessFor(userId)).isAdmin;
 }
 
 export async function registerRoutes(
@@ -224,8 +224,7 @@ export async function registerRoutes(
 
   app.get('/api/auth/user', isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
+      const { user } = await accessFor(req.user.claims.sub);
       if (!user) throw Errors.notFound('User');
       res.json(user);
     } catch (error) {
@@ -1263,9 +1262,8 @@ export async function registerRoutes(
   // -- ADMIN ROUTES --
 
   app.get('/api/admin/check', isAuthenticated, async (req: AuthenticatedRequest, res) => {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json({ isAdmin: user?.isAdmin === true });
+      const access = await accessFor(req.user.claims.sub);
+      res.json({ isAdmin: access.isAdmin, isOwner: access.isOwner });
   });
 
   app.get('/api/admin/stats', isAuthenticated, isAdmin, async (_req, res) => {
@@ -1310,9 +1308,59 @@ export async function registerRoutes(
       res.json({ users, total, limit, offset });
   });
 
-  app.patch('/api/admin/users/:userId/admin', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-      const user = await storage.setUserAdmin(req.params.userId, req.body.isAdmin);
+  // Only owners (ADMIN_EMAILS) can give or remove admin access, and an
+  // owner's own access can't be removed from the dashboard.
+  const isOwner = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const access = await accessFor((req as AuthenticatedRequest).user?.claims?.sub);
+      if (!access.isOwner) throw Errors.forbidden("Only the owner can change admin access");
+      next();
+    } catch (error) {
+      handleError(error, res, 'Owner Check');
+    }
+  };
+
+  const setAdmin = async (target: { id: string; email: string | null } | undefined, makeAdmin: boolean) => {
+    if (!target) throw Errors.notFound('User');
+    if (!makeAdmin && isOwnerEmail(target.email)) {
+      throw Errors.badRequest("The owner's access can't be removed");
+    }
+    return storage.setUserAdmin(target.id, makeAdmin);
+  };
+
+  app.patch('/api/admin/users/:userId/admin', isAuthenticated, isOwner, async (req: Request, res) => {
+    try {
+      if (typeof req.body?.isAdmin !== 'boolean') throw Errors.badRequest('isAdmin must be true or false');
+      const user = await setAdmin(await storage.getUser(req.params.userId), req.body.isAdmin);
       res.json(user);
+    } catch (error) {
+      handleError(error, res, 'Set Admin');
+    }
+  });
+
+  // Give admin access by email. The person must have signed in once.
+  app.post('/api/admin/admins', isAuthenticated, isOwner, async (req: Request, res) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        throw Errors.badRequest('Enter a valid email address');
+      }
+      const target = await storage.getUserByEmail(email);
+      if (!target) {
+        throw new AppError('No account with that email yet. Ask them to sign in to BasicsTutor once with Google, then try again.', 404, 'NOT_FOUND');
+      }
+      res.json(await setAdmin(target, true));
+    } catch (error) {
+      handleError(error, res, 'Add Admin');
+    }
+  });
+
+  app.delete('/api/admin/admins/:userId', isAuthenticated, isOwner, async (req: Request, res) => {
+    try {
+      res.json(await setAdmin(await storage.getUser(req.params.userId), false));
+    } catch (error) {
+      handleError(error, res, 'Remove Admin');
+    }
   });
 
   app.patch('/api/admin/users/:userId/pro', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
@@ -1445,7 +1493,7 @@ export async function registerRoutes(
   
   app.get('/api/admin/admins', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
       const admins = await storage.getAdminUsers();
-      res.json(admins);
+      res.json(admins.map((a) => ({ ...a, isOwner: isOwnerEmail(a.email) })));
   });
 
   app.get('/api/admin/waitlist', isAuthenticated, isAdmin, async (req: Request, res) => {
