@@ -1,37 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { ClipboardList } from "lucide-react";
 import Footer from "@/components/Footer";
 import PageHero from "@/components/PageHero";
-import PasteBox, { type PasteInput } from "@/components/test-prep/PasteBox";
-import { loadSavedSets, startStudySet, type SavedSet } from "@/lib/testPrepSets";
+import TestPrepForm from "@/components/start/TestPrepForm";
+import { loadSavedSets, type SavedSet } from "@/lib/testPrepSets";
 
 /** /test-prep: paste homework or test questions and turn them into a study set. */
 export default function TestPrepPage() {
-  const [, setLocation] = useLocation();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [prefill, setPrefill] = useState("");
   const [saved, setSaved] = useState<SavedSet[]>([]);
 
-  useEffect(() => {
-    setSaved(loadSavedSets());
-    try {
-      const p = sessionStorage.getItem("testprep:prefill");
-      if (p) { setPrefill(p); sessionStorage.removeItem("testprep:prefill"); }
-    } catch {}
-  }, []);
-
-  async function start(input: PasteInput) {
-    setBusy(true);
-    setError(null);
-    try {
-      setLocation(`/test-prep/${await startStudySet(input)}`);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
+  useEffect(() => setSaved(loadSavedSets()), []);
 
   return (
     <div className="min-h-screen">
@@ -41,8 +20,7 @@ export default function TestPrepPage() {
         subtitle="Copy your homework or practice test (images too) and paste it here. You'll learn the ideas behind each question, try them yourself with hints, and see the answers after you've had a go."
       />
       <main className="container mx-auto max-w-3xl px-4 pb-16">
-        <PasteBox onSubmit={start} busy={busy} initialText={prefill} />
-        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+        <TestPrepForm />
 
         {saved.length > 0 && (
           <section className="mt-12">

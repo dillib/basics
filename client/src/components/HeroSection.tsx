@@ -1,9 +1,31 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Sparkles, Users, BookOpen, Zap, Bot, Coins, Wallet, Leaf, type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import GenerationProgress from "./GenerationProgress";
 import ProgressiveSearch from "./ProgressiveSearch";
 import { Link } from "wouter";
+import { Loader2 } from "lucide-react";
+
+// The other start forms load only when their tab is opened, so the home page
+// stays as light as before for people who just want to learn a topic.
+const HomeworkForm = lazy(() => import("./start/HomeworkForm"));
+const TestPrepForm = lazy(() => import("./start/TestPrepForm"));
+const TutorForm = lazy(() => import("./start/TutorForm"));
+
+export type HeroTab = "learn" | "homework" | "test" | "tutor";
+
+export const HERO_TABS: { id: HeroTab; label: string; page: string | null; more: string }[] = [
+  { id: "learn", label: "Learn a topic", page: null, more: "" },
+  { id: "homework", label: "Homework help", page: "/homework", more: "Your saved homework sessions and how it works" },
+  { id: "test", label: "Prep for a test", page: "/test-prep", more: "Your saved study sets and how it works" },
+  { id: "tutor", label: "Tutor for kids", page: "/tutor", more: "Your saved sessions and a guide for parents" },
+];
+
+/** Which tab to open first: ?tab=homework etc., so links and Back land on it. */
+export function initialHeroTab(search: string): HeroTab {
+  const t = new URLSearchParams(search).get("tab");
+  return HERO_TABS.some((x) => x.id === t) ? (t as HeroTab) : "learn";
+}
 import HeroGalaxy from "./HeroGalaxy";
 
 interface HeroSectionProps {
@@ -45,6 +67,22 @@ export default function HeroSection({
   onError,
 }: HeroSectionProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [tab, setTab] = useState<HeroTab>(() =>
+    typeof window === "undefined" ? "learn" : initialHeroTab(window.location.search),
+  );
+  const current = HERO_TABS.find((t) => t.id === tab)!;
+
+  function pick(next: HeroTab) {
+    setTab(next);
+    // Keep the choice in the address (without a new history entry), so
+    // coming Back from a session reopens this tab.
+    try {
+      const url = new URL(window.location.href);
+      if (next === "learn") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch {}
+  }
 
   return (
     // -mt-16/pt-16: slide up under the (transparent-at-top) sticky header so
@@ -106,17 +144,54 @@ export default function HeroSection({
             initial="hidden"
             animate="visible"
             custom={0.3}
-            className="max-w-2xl mx-auto mb-8"
+            className={`${tab === "learn" ? "max-w-2xl" : "max-w-3xl"} mx-auto mb-8`}
           >
             <div role="tablist" aria-label="What do you want to do?" className="mb-3 inline-flex flex-wrap justify-center rounded-3xl border bg-card/80 p-1 text-sm sm:rounded-full">
-              <span role="tab" aria-selected="true" className="rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground">Learn a topic</span>
-              <Link href="/homework" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Homework help</Link>
-              <Link href="/test-prep" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Prep for a test</Link>
-              <Link href="/tutor" role="tab" aria-selected="false" className="rounded-full px-4 py-1.5 font-medium text-foreground/70 hover:text-foreground">Tutor for kids</Link>
+              {HERO_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`hero-tab-${t.id}`}
+                  aria-selected={tab === t.id}
+                  aria-controls="hero-panel"
+                  onClick={() => pick(t.id)}
+                  data-testid={`hero-tab-${t.id}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition-colors ${tab === t.id ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:text-foreground"}`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
-            <ProgressiveSearch />
+            <div id="hero-panel" role="tabpanel" aria-labelledby={`hero-tab-${tab}`}>
+              {tab === "learn" ? (
+                <ProgressiveSearch />
+              ) : (
+                <div className="text-left">
+                  <Suspense
+                    fallback={
+                      <div className="flex h-64 items-center justify-center rounded-2xl border bg-card">
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                      </div>
+                    }
+                  >
+                    {tab === "homework" && <HomeworkForm />}
+                    {tab === "test" && <TestPrepForm />}
+                    {tab === "tutor" && <TutorForm />}
+                  </Suspense>
+                  {current.page && (
+                    <p className="mt-3 text-center text-sm text-muted-foreground">
+                      <Link href={current.page} className="underline underline-offset-4 hover:text-foreground">
+                        {current.more}
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </motion.div>
 
+          {tab === "learn" && (
           <motion.div
             data-hero-avoid
             className="flex flex-wrap items-center justify-center gap-2 mb-10"
@@ -147,6 +222,7 @@ export default function HeroSection({
               </button>
             ))}
           </motion.div>
+          )}
 
           {/* Generation Progress */}
           {(isGenerating || jobId) && (
