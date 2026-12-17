@@ -4,9 +4,8 @@
  * render.yaml) but safe to run manually/repeatedly at any time.
  *
  * Pipeline:
- *  1. Pull today's raw trending search terms (google-trends-api — unofficial,
- *     free, no API key; can break silently if Google changes the endpoint it
- *     scrapes, which is an acceptable risk for a "nice to have" feature).
+ *  1. Pull today's raw trending search terms from Google Trends' public
+ *     "Trending now" RSS feed (see ./trends-source — free, no API key).
  *  2. Ask Gemini to pick the handful worth turning into a first-principles
  *     lesson and rephrase them into clean topic titles (see
  *     filterTrendingTopics in ./ai — raw trends are mostly noise: sports
@@ -21,12 +20,12 @@
  * Usage:
  *   DATABASE_URL="postgres://..." GOOGLE_API_KEY="..." npm run refresh:trending
  */
-import googleTrends from "google-trends-api";
 import { storage } from "./storage";
 import { generateTopicContent, validateTopicContent, filterTrendingTopics } from "./ai";
 import { pool } from "./db";
 import { checkRequest, reviewLesson } from "./safety";
 import { withModeration } from "./moderation";
+import { fetchTrendingTerms } from "./trends-source";
 
 const MAX_TRENDING_TOPICS = 5;
 const TRENDS_GEO = process.env.TRENDS_GEO || "US";
@@ -35,21 +34,8 @@ function slugify(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-interface RawDailyTrendsResponse {
-  default?: {
-    trendingSearchesDays?: {
-      trendingSearches?: { title?: { query?: string } }[];
-    }[];
-  };
-}
-
 async function fetchRawTrends(): Promise<string[]> {
-  const raw = await googleTrends.dailyTrends({ geo: TRENDS_GEO });
-  const parsed: RawDailyTrendsResponse = JSON.parse(raw);
-  const searches = parsed.default?.trendingSearchesDays?.[0]?.trendingSearches || [];
-  const queries = searches.map((s) => s.title?.query).filter((q): q is string => !!q);
-  // Dedupe while preserving order.
-  return Array.from(new Set(queries));
+  return fetchTrendingTerms(TRENDS_GEO);
 }
 
 async function upsertTrendingTopic(title: string, rank: number): Promise<void> {

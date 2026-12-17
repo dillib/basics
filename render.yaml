@@ -120,8 +120,13 @@ services:
         fromDatabase:
           name: basicstutor-db
           property: connectionString
+      # Gemini key copied from the web service (like the other cron jobs),
+      # so it can't be missing or stale here.
       - key: GOOGLE_API_KEY
-        sync: false
+        fromService:
+          type: web
+          name: basicstutor
+          envVarKey: GOOGLE_API_KEY
       # Web-research new trending lessons (server/research.ts): copied from
       # the web service, so the key is only ever set in one place.
       - key: PERPLEXITY_API_KEY
