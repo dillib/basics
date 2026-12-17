@@ -18,7 +18,7 @@ export interface MerchItem {
   details: string[];
   status: MerchStatus;
   /** Icon key, mapped to an icon on the page. */
-  icon: "notebook" | "shirt" | "baby" | "cards" | "sticker" | "coffee" | "poster" | "bag";
+  icon: "notebook" | "shirt" | "baby" | "cards" | "sticker" | "coffee" | "poster" | "bag" | "mat";
   sizes?: readonly string[];
   /** Product preview photo (a design mockup until the item exists). */
   image: string;
@@ -29,17 +29,26 @@ export const MERCH: MerchItem[] = [
     id: "notebook",
     image: "/merch/notebook.webp",
     name: "First Principles Notebook",
-    blurb: "A dot-grid notebook built for figuring things out.",
-    details: ["Every page has a small Why? → Because → So prompt in the margin", "A5, 160 pages, lies flat"],
+    blurb: "A notebook with a built-in way to think: every left page walks you through a problem, every right page is yours.",
+    details: [
+      "Left pages: the question, what I know for sure, break it down, build it back up, explain it to a 10-year-old",
+      "Right pages: dot grid for drawing and working out",
+      "A5 navy linen hardcover, gold elastic, ribbon, lies flat",
+    ],
     status: "coming_soon",
     icon: "notebook",
   },
   {
     id: "big-ideas-cards",
     image: "/merch/big-ideas-cards.webp",
-    name: "Big Ideas Card Deck",
-    blurb: "52 cards, one big idea each, explained from the ground up.",
-    details: ["Gravity, money, vaccines, the internet and more", "A question on the back to talk about"],
+    name: "First Principles Card Deck",
+    blurb: "52 big ideas in 4 suits: Science, Money, Tech and Mind. A real playing deck that teaches.",
+    details: [
+      "Each card: the big idea, the one rule behind it, and an Ask why question",
+      "3 games inside: Explain it in 30 seconds, Why chain, and Idea match",
+      "Every card links to its free full lesson on basicstutor.com",
+      "Works as a normal 52-card deck too (ranks A to K)",
+    ],
     status: "coming_soon",
     icon: "cards",
   },
@@ -48,7 +57,7 @@ export const MERCH: MerchItem[] = [
     image: "/merch/ask-why-tee.webp",
     name: "Ask Why Tee",
     blurb: "A soft tee for people who don't stop at the first answer.",
-    details: ["100% cotton", "Adult sizes"],
+    details: ["Front: Ask why. Then ask again.", "100% cotton, adult sizes"],
     status: "coming_soon",
     icon: "shirt",
     sizes: ADULT_SIZES,
@@ -68,7 +77,7 @@ export const MERCH: MerchItem[] = [
     image: "/merch/sticker-pack.webp",
     name: "Concept Sticker Pack",
     blurb: "12 stickers for laptops, notebooks and water bottles.",
-    details: ["Atom, gear, lightbulb, DNA, rocket and more", "Waterproof vinyl"],
+    details: ["Atom, gear, lightbulb, DNA, rocket, book and the BasicsTutor B", "Waterproof vinyl"],
     status: "coming_soon",
     icon: "sticker",
   },
@@ -98,6 +107,19 @@ export const MERCH: MerchItem[] = [
     details: ["Heavy cotton canvas", "Inside pocket"],
     status: "coming_soon",
     icon: "bag",
+  },
+  {
+    id: "homework-desk-mat",
+    image: "/merch/homework-desk-mat.webp",
+    name: "Homework Helper Desk Mat",
+    blurb: "Everything a student looks up, printed where they work.",
+    details: [
+      "Times table, fraction strips, number line and a 15 cm ruler",
+      "Stuck? Try this: 5 steps to solve any problem from first principles",
+      "Soft felt, 80 × 45 cm, fits under a laptop and a notebook",
+    ],
+    status: "coming_soon",
+    icon: "mat",
   },
 ];
 

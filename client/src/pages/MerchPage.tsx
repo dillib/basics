@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  BookOpen, Check, Coffee, Image as ImageIcon, Layers, Loader2, Shirt, ShoppingBag, Smile, Sticker, type LucideIcon,
+  BookOpen, Check, Coffee, Grid3x3, Image as ImageIcon, Layers, Loader2, Shirt, ShoppingBag, Smile, Sticker, type LucideIcon,
 } from "lucide-react";
 import Footer from "@/components/Footer";
 import PageHero from "@/components/PageHero";
@@ -18,6 +18,7 @@ const ICONS: Record<MerchItem["icon"], LucideIcon> = {
   poster: ImageIcon,
   coffee: Coffee,
   bag: ShoppingBag,
+  mat: Grid3x3,
 };
 
 const REQUESTED_KEY = "merch:requested";
