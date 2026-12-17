@@ -1,3 +1,4 @@
+import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
@@ -65,6 +66,8 @@ export default function TutorPage() {
             ))}
           </div>
         </section>
+        <ProductFaq path="/tutor" />
+        <MoreWaysToLearn current="/tutor" />
       </main>
       <Footer />
     </div>

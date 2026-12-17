@@ -7,6 +7,8 @@ import { lessonTitleTag, cleanLessonTitle, lessonByline } from "@shared/lessonTi
 import { adviceKind, ADVICE_NOTE } from "@shared/advice";
 import { faqCategories } from "../client/src/data/helpFaqs";
 import { HOME_FAQ } from "../client/src/data/homeFaq";
+import { PRODUCT_AREAS, PRODUCT_FAQ } from "../client/src/data/productFaq";
+import { WORKSHEETS, WORKSHEETS_HUB, type Worksheet } from "@shared/worksheets";
 import { FOUNDER, HOW_LESSONS_ARE_MADE, LIMITS } from "../client/src/data/aboutContent";
 
 export { lessonTitleTag };
@@ -400,7 +402,7 @@ export function canonicalHostRedirect(method: string, host: string | undefined, 
 
 /** Every client route; anything else is a real 404 (not a soft-404 200). */
 export function isKnownPath(path: string): boolean {
-  return path in PAGE_META || isNoindexPath(path) || /^\/topic\/[^/]+$/.test(path);
+  return path in PAGE_META || isNoindexPath(path) || /^\/topic\/[^/]+$/.test(path) || path === "/worksheets" || /^\/worksheets\/[^/]+$/.test(path);
 }
 
 export function buildPageMeta(path: string, baseUrl: string): PageMeta | null {
@@ -421,9 +423,172 @@ export function buildPageMeta(path: string, baseUrl: string): PageMeta | null {
         } }
       : {}),
     ...(path === "/topics"
-      ? { jsonLd: { "@context": "https://schema.org", "@type": "CollectionPage", name: "Topic Library", url: `${baseUrl}/topics`, isPartOf: { "@id": `${baseUrl}/#website` } } }
+      ? { jsonLd: { "@context": "https://schema.org", "@graph": [
+          { "@type": "CollectionPage", name: "Topic Library", url: `${baseUrl}/topics`, isPartOf: { "@id": `${baseUrl}/#website` } },
+          faqPageLd(path, baseUrl),
+        ] } }
+      : {}),
+    ...(path !== "/topics" && PRODUCT_FAQ[path]
+      ? { jsonLd: { "@context": "https://schema.org", ...faqPageLd(path, baseUrl) } }
       : {}),
   };
+}
+
+/** FAQPage markup for a product page, matching the FAQ the page shows. */
+function faqPageLd(path: string, baseUrl: string): Record<string, unknown> {
+  return {
+    "@type": "FAQPage",
+    "@id": `${baseUrl}${path}#faq`,
+    mainEntity: (PRODUCT_FAQ[path] ?? []).map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+  };
+}
+
+/** Crawlable FAQ + links to the other product areas, appended to a product page snapshot. */
+export function renderProductExtras(path: string): string {
+  const faq = PRODUCT_FAQ[path] ?? [];
+  const faqHtml = faq.length
+    ? `    <section class="mb-8">
+      <h2 class="text-xl font-semibold mb-3">Questions people ask</h2>
+      ${faq.map(({ q, a }) => `<h3 class="font-semibold mt-4 mb-1">${escapeHtml(q)}</h3>\n      <p>${escapeHtml(a)}</p>`).join("\n      ")}
+    </section>\n`
+    : "";
+  const others = PRODUCT_AREAS.filter((p) => p.href !== path)
+    .map((p) => `<li><a href="${p.href}"><strong>${escapeHtml(p.name)}</strong></a>: ${escapeHtml(p.blurb)}</li>`)
+    .join("");
+  return `${faqHtml}    <section class="mb-8">
+      <h2 class="text-xl font-semibold mb-3">More ways to learn</h2>
+      <ul class="list-disc pl-5 space-y-1">${others}</ul>
+    </section>`;
+}
+
+// -- Worksheets (/worksheets, /worksheets/<slug>) ----------------------------
+
+const worksheetUrl = (baseUrl: string, w: Worksheet) => `${baseUrl}/worksheets/${w.slug}`;
+
+export function buildWorksheetsHubMeta(baseUrl: string): PageMeta {
+  const url = `${baseUrl}/worksheets`;
+  return {
+    title: WORKSHEETS_HUB.title,
+    description: WORKSHEETS_HUB.description,
+    url,
+    image: `${baseUrl}${DEFAULT_IMAGE}`,
+    type: "website",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Free math worksheets",
+      url,
+      isPartOf: { "@id": `${baseUrl}/#website` },
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: WORKSHEETS.length,
+        itemListElement: WORKSHEETS.map((w, i) => ({ "@type": "ListItem", position: i + 1, url: worksheetUrl(baseUrl, w), name: w.h1 })),
+      },
+    },
+  };
+}
+
+export function buildWorksheetMeta(w: Worksheet, baseUrl: string): PageMeta {
+  const url = worksheetUrl(baseUrl, w);
+  return {
+    title: w.title,
+    description: w.description,
+    url,
+    image: `${baseUrl}${DEFAULT_IMAGE}`,
+    type: "article",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "LearningResource",
+          "@id": `${url}#worksheet`,
+          name: w.h1,
+          description: w.description,
+          url,
+          inLanguage: "en",
+          isAccessibleForFree: true,
+          learningResourceType: "Worksheet",
+          educationalLevel: w.grade,
+          about: "Mathematics",
+          audience: { "@type": "EducationalAudience", educationalRole: "student" },
+          publisher: { "@type": "Organization", name: SITE_NAME, url: `${baseUrl}/` },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+            { "@type": "ListItem", position: 2, name: "Worksheets", item: `${baseUrl}/worksheets` },
+            { "@type": "ListItem", position: 3, name: w.h1, item: url },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+export function renderWorksheetsHubSnapshot(): string {
+  const items = WORKSHEETS.map((w) => `<li><a href="/worksheets/${w.slug}">${escapeHtml(w.h1)}</a> (${escapeHtml(w.grade)}): ${escapeHtml(w.description)}</li>`).join("");
+  return `<main class="container mx-auto px-6 py-12">
+    <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <span>Worksheets</span></nav>
+    <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(WORKSHEETS_HUB.h1)}</h1>
+    <p class="text-lg text-muted-foreground mb-8">${escapeHtml(WORKSHEETS_HUB.intro)}</p>
+    <ul class="list-disc pl-5 space-y-2 mb-10">${items}</ul>
+    <p class="mb-8"><a href="/homework">Get step-by-step help with any problem</a> · <a href="/topics/math-and-statistics">Math lessons</a></p>
+  </main>`;
+}
+
+export function renderWorksheetSnapshot(w: Worksheet): string {
+  const steps = w.steps.map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+  const work = w.example.work.map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+  const problems = w.problems.map((p) => `<li>${escapeHtml(p.q)}</li>`).join("");
+  const answers = w.problems.map((p) => `<li>${escapeHtml(p.a)}</li>`).join("");
+  const lessons = w.lessons.map((l) => `<a href="/topic/${encodeURIComponent(l.slug)}">${escapeHtml(l.title)}</a>`);
+  const others = WORKSHEETS.filter((o) => o.slug !== w.slug).map((o) => `<li><a href="/worksheets/${o.slug}">${escapeHtml(o.h1)}</a></li>`).join("");
+  return `<main class="container mx-auto px-6 py-12">
+    <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/worksheets">Worksheets</a> › <span>${escapeHtml(w.h1)}</span></nav>
+    <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(w.h1)}</h1>
+    <p class="text-sm text-muted-foreground mb-4">${escapeHtml(w.grade)} · 20 problems · answer key included · free to print</p>
+    <section class="mb-6"><h2 class="text-lg font-semibold mb-1">The short answer</h2><p>${escapeHtml(w.shortAnswer)}</p></section>
+    <section class="mb-6"><h2 class="text-lg font-semibold mb-1">How to do it</h2><ol class="list-decimal pl-5">${steps}</ol></section>
+    <section class="mb-8"><h2 class="text-lg font-semibold mb-1">Worked example</h2><p>${escapeHtml(w.example.q)}</p><ul class="list-disc pl-5">${work}</ul><p><strong>Answer: ${escapeHtml(w.example.a)}</strong></p></section>
+    <section class="mb-8"><h2 class="text-xl font-semibold mb-3">Problems</h2><ol class="list-decimal pl-5 space-y-2">${problems}</ol></section>
+    <section class="mb-8"><h2 class="text-xl font-semibold mb-3">Answer key</h2><ol class="list-decimal pl-5 space-y-1">${answers}</ol></section>
+    <p class="mb-6">Stuck on one? <a href="/homework">Homework help</a> walks you through it step by step.${lessons.length ? ` Learn the idea behind it: ${lessons.join(", ")}.` : ""} More in <a href="/topics/math-and-statistics">math lessons</a>.</p>
+    <section class="mb-8"><h2 class="text-xl font-semibold mb-3">More worksheets</h2><ul class="list-disc pl-5 space-y-1">${others}</ul></section>
+  </main>`;
+}
+
+/** A worksheet as Markdown (/worksheets/<slug>.md) for AI assistants and agents. */
+export function renderWorksheetMarkdown(w: Worksheet, baseUrl: string): string {
+  const url = worksheetUrl(baseUrl, w);
+  return [
+    `# ${w.h1}`,
+    "",
+    `> ${w.shortAnswer}`,
+    "",
+    `*${w.grade} · 20 problems with answers · Source: [${url}](${url}) · From BasicsTutor, free and printable.*`,
+    "",
+    "## How to do it",
+    "",
+    ...w.steps.map((x, i) => `${i + 1}. ${x}`),
+    "",
+    "## Worked example",
+    "",
+    w.example.q,
+    "",
+    ...w.example.work.map((x) => `- ${x}`),
+    "",
+    `**Answer: ${w.example.a}**`,
+    "",
+    "## Problems",
+    "",
+    ...w.problems.map((p, i) => `${i + 1}. ${p.q}`),
+    "",
+    "## Answer key",
+    "",
+    ...w.problems.map((p, i) => `${i + 1}. ${p.a}`),
+    "",
+  ].join("\n");
 }
 
 /** Group lessons by canonical field, in the library's display order. */
@@ -757,11 +922,17 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 - [The Method](${baseUrl}/why): how BasicsTutor teaches
 - [Homework help](${baseUrl}/homework): step-by-step help with homework, K-12, from a photo or typed question; guides with hints instead of giving answers
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
+- [Test prep](${baseUrl}/test-prep): paste practice questions and learn the ideas they test, with hints and answers after each try
+- [Math worksheets](${baseUrl}/worksheets): free printable worksheets with answer keys (also as Markdown: add \`.md\`)
 - [All lessons in full](${baseUrl}/llms-full.txt): every lesson as one Markdown file
 
 Every lesson is also available as Markdown: add \`.md\` to its URL (for example ${baseUrl}/topic/how-memory-works.md).
 
 ${sections}
+
+## Math worksheets
+
+${WORKSHEETS.map((w) => `- [${w.h1}](${baseUrl}/worksheets/${w.slug}): ${w.description}`).join("\n")}
 `;
 }
 

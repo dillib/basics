@@ -1,3 +1,4 @@
+import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
@@ -62,6 +63,8 @@ export default function HomeworkPage() {
             Have a test coming up? <Link href="/test-prep" className="font-medium text-primary underline underline-offset-4">Prep for a test</Link> turns your practice questions into a study set.
           </p>
         </section>
+        <ProductFaq path="/homework" />
+        <MoreWaysToLearn current="/homework" />
       </main>
       <Footer />
     </div>

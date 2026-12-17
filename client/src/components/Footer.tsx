@@ -6,6 +6,10 @@ const footerLinks = {
   product: [
     { label: "The Method", href: "/why" },
     { label: "Topics", href: "/topics" },
+    { label: "Homework help", href: "/homework" },
+    { label: "Test prep", href: "/test-prep" },
+    { label: "Tutor for kids", href: "/tutor" },
+    { label: "Math worksheets", href: "/worksheets" },
     { label: "Pricing", href: "/pricing" },
     { label: "Merch", href: "/merch" },
     { label: "Dashboard", href: "/dashboard" },
