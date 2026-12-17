@@ -634,7 +634,6 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 - [Homework help](${baseUrl}/homework): step-by-step help with homework, K-12, from a photo or typed question; guides with hints instead of giving answers
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 - [All lessons in full](${baseUrl}/llms-full.txt): every lesson as one Markdown file
-- MCP server for AI agents: ${baseUrl}/mcp (Streamable HTTP, read-only, no sign-in). Tools: search_lessons, get_lesson, list_fields, learning_tools
 
 Every lesson is also available as Markdown: add \`.md\` to its URL (for example ${baseUrl}/topic/how-memory-works.md).
 
