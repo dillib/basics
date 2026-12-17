@@ -1,9 +1,9 @@
 import { Link, useParams } from "wouter";
-import { Printer } from "lucide-react";
+import { KeyRound, Printer } from "lucide-react";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/not-found";
-import { WORKSHEET_BY_SLUG, WORKSHEETS } from "@shared/worksheets";
+import { WORKSHEET_BY_SLUG, relatedWorksheets } from "@shared/worksheets";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 /**
@@ -17,8 +17,20 @@ const PRINT_CSS = `
 @media print {
   html, body { background: #fff !important; }
   header, .no-print { display: none !important; }
+  /* "Print answer key only": hide the sheet, keep the key on page one. */
+  html.print-answer-key .ws-sheet { display: none !important; }
+  html.print-answer-key .ws-key { break-before: auto !important; }
 }
 `;
+
+/** Print just the answer key (teachers and parents searching "answer key pdf"). */
+function printAnswerKey() {
+  const root = document.documentElement;
+  const done = () => { root.classList.remove("print-answer-key"); window.removeEventListener("afterprint", done); };
+  root.classList.add("print-answer-key");
+  window.addEventListener("afterprint", done);
+  window.print();
+}
 
 export default function WorksheetPage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -34,13 +46,17 @@ export default function WorksheetPage() {
           <Link href="/" className="hover:underline">Home</Link> › <Link href="/worksheets" className="hover:underline">Worksheets</Link> › <span>{w.h1}</span>
         </nav>
 
+        <div className="ws-sheet">
         <div className="mb-6">
           <h1 className="font-display text-3xl sm:text-4xl print:text-2xl">{w.h1}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{w.grade} · 20 problems · answer key included · free to print</p>
+          <p className="mt-2 text-sm text-muted-foreground">{w.grade} · 20 problems · answer key included · free to print or save as PDF</p>
           <p className="mt-3 hidden print:block">Name: ______________________ &nbsp; Date: ____________</p>
           <div className="no-print mt-4 flex flex-wrap gap-3">
             <Button onClick={() => window.print()} data-testid="button-print-worksheet">
               <Printer className="mr-2 h-4 w-4" /> Print or save as PDF
+            </Button>
+            <Button variant="outline" onClick={printAnswerKey} data-testid="button-print-answer-key">
+              <KeyRound className="mr-2 h-4 w-4" /> Print answer key only
             </Button>
             <Button variant="outline" asChild>
               <Link href="/homework">Get help with a problem</Link>
@@ -75,6 +91,8 @@ export default function WorksheetPage() {
           </ol>
         </section>
 
+        </div>
+
         {/* On screen: tap to reveal. In print: always on its own page (a
             closed <details> wouldn't print). */}
         <section className="mb-10 no-print">
@@ -83,7 +101,7 @@ export default function WorksheetPage() {
             <ol className="mt-3 list-decimal space-y-1 pl-6">{w.problems.map((p) => <li key={p.q}>{p.a}</li>)}</ol>
           </details>
         </section>
-        <section className="hidden print:block print:break-before-page" aria-hidden>
+        <section className="ws-key hidden print:block print:break-before-page" aria-hidden>
           <h2 className="mb-3 text-xl font-semibold">Answer key: {w.h1}</h2>
           <ol className="list-decimal space-y-1 pl-6">{w.problems.map((p) => <li key={p.q}>{p.a}</li>)}</ol>
         </section>
@@ -103,7 +121,7 @@ export default function WorksheetPage() {
           <section>
             <h2 className="mb-3 text-lg font-semibold">More worksheets</h2>
             <ul className="grid gap-2 sm:grid-cols-2">
-              {WORKSHEETS.filter((o) => o.slug !== w.slug).map((o) => (
+              {relatedWorksheets(w).map((o) => (
                 <li key={o.slug}>
                   <Link href={`/worksheets/${o.slug}`} onClick={() => window.scrollTo(0, 0)} className="text-primary hover:underline">{o.h1}</Link>
                 </li>
