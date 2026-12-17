@@ -57,6 +57,7 @@ import { getOrFindPhotos, getStoredPhotos, reportPhoto } from "./photos";
 import { spendLevel } from "./ai-spend";
 import { LESSON_QA_LIMITS } from "@shared/lesson-qa";
 import { renderTopicOgImage } from "./og-image";
+import { withLessonSummary } from "./lesson-summaries";
 import Stripe from "stripe";
 
 // Crawlers, link unfurlers, and uptime checks -- not readers.
@@ -339,7 +340,7 @@ export async function registerRoutes(
           for (const t of topics) {
             const full = await storage.getTopicBySlug(t.slug);
             if (!full || full.redirectTo || isBlocked(full)) continue;
-            lessons.push({ topic: full, principles: await storage.getPrinciplesByTopic(full.id) });
+            lessons.push({ topic: withLessonSummary(full), principles: await storage.getPrinciplesByTopic(full.id) });
           }
           return buildLlmsFullTxt(base, lessons);
         })().finally(() => { llmsFullBuilding = null; });
@@ -469,7 +470,7 @@ export async function registerRoutes(
     if (topic?.redirectTo) topic = await storage.getTopicBySlug(topic.redirectTo);
     if (!topic) return res.status(404).json({ message: "Topic not found" });
     if (isBlocked(topic) && !(await isAdminRequest(req))) return res.status(404).json({ message: "This lesson is being reviewed." });
-    res.json(topic);
+    res.json(withLessonSummary(topic));
   });
 
   // Lesson read + where it came from (search / AI / social / classroom...).

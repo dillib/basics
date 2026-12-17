@@ -133,6 +133,8 @@ export function buildTopicMeta(topic: Topic, baseUrl: string, principles: Princi
     ...(topic.estimatedMinutes ? { timeRequired: `PT${topic.estimatedMinutes}M` } : {}),
     ...(topic.createdAt ? { datePublished: new Date(topic.createdAt).toISOString() } : {}),
     ...(topic.updatedAt || topic.createdAt ? { dateModified: new Date((topic.updatedAt || topic.createdAt)!).toISOString() } : {}),
+    // The answer-first summary, so engines that read structured data get the direct answer too.
+    ...(topic.shortAnswer ? { abstract: plain(topic.shortAnswer) } : {}),
     ...(principles.length ? { teaches: principles.map((p) => plain(p.title)) } : {}),
     ...(sources.length
       ? { citation: sources.map((s) => ({ "@type": "CreativeWork", name: s.title, url: s.url, ...(s.date ? { datePublished: s.date } : {}) })) }
