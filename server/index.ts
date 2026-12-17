@@ -5,7 +5,8 @@ import { createServer } from "http";
 import { getStripePublishableKey } from "./stripeClient";
 import { config, validateConfig, printConfigSummary } from "./config";
 import { registerShutdownHandlers } from "./shutdown";
-import { setupSecurity, apiLimiter } from "./security";
+import { setupSecurity, apiLimiter, lessonReadLimiter, isLessonRead } from "./security";
+import { canonicalHostRedirect } from "./seo";
 
 const app = express();
 const httpServer = createServer(app);
@@ -27,11 +28,20 @@ app.use((req, res, next) => {
 
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
+// One host for search engines: basicstutor.com -> www.basicstutor.com (301).
+// Pages only; /api keeps its host (see canonicalHostRedirect).
+app.use((req, res, next) => {
+  const to = canonicalHostRedirect(req.method, req.get("host"), req.originalUrl);
+  return to ? res.redirect(301, to) : next();
+});
+
 // General API rate limit (specific endpoints like AI generation and the
 // tutor add their own, stricter limiters on top of this). Stripe's webhook
 // is signature-verified, not user-driven, so it's exempt.
 app.use('/api', (req, res, next) => {
   if (req.path === '/stripe/webhook') return next();
+  // A lesson page's own reads have a separate, higher cap (see isLessonRead).
+  if (isLessonRead(req.method, req.path)) return lessonReadLimiter(req, res, next);
   return apiLimiter(req, res, next);
 });
 

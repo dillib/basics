@@ -43,6 +43,7 @@ function Router() {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/topics" component={TopicsPage} />
+      <Route path="/topics/:field" component={TopicsPage} />
       <Route path="/topic/:slug/sheet" component={ReferenceSheetPage} />
       <Route path="/topic/:slug" component={TopicPage} />
       <Route path="/dashboard" component={DashboardPage} />

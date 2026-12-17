@@ -98,6 +98,34 @@ export const apiLimiter = rateLimit({
 });
 
 /**
+ * The read-only GETs a lesson page makes as it renders: the lesson, its
+ * principles, FAQ, related lessons, photos, the access check and who's signed
+ * in. About seven per page view. Under the general 300-per-15-minutes cap a
+ * search engine's renderer (a few shared IPs fetching many lessons) got 429s,
+ * the page then showed "Topic Not Found", and Search Console filed the lesson
+ * as a soft 404. These are cheap database reads with no AI cost, so they get
+ * their own, much higher cap instead.
+ */
+const LESSON_READ_PATHS = [
+  /^\/topics\/(?!search$|trending$|generate$)[^/]+$/,
+  /^\/topics\/[^/]+\/(principles|faq|related|photos)$/,
+  /^\/user\/can-access-topic\/[^/]+$/,
+  /^\/auth\/user$/,
+];
+
+/** True for a GET under /api that a lesson page makes as it renders (path is relative to /api). */
+export function isLessonRead(method: string, path: string): boolean {
+  return method === "GET" && LESSON_READ_PATHS.some((re) => re.test(path));
+}
+
+export const lessonReadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3000,
+  message: { message: "Too many requests. Please slow down and try again shortly." },
+  ...sharedOptions,
+});
+
+/**
  * Strict limiter for the expensive, AI-backed generation endpoints. These call
  * Gemini and write to the database, so unbounded access is both a cost and an
  * abuse risk. Keyed per user/IP.

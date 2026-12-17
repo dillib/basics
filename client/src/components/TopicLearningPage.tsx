@@ -293,24 +293,38 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
   }
 
   if (topicError || !topic) {
-    return (
+    // Only a 404 means the lesson doesn't exist. Anything else (rate limit,
+    // network, server hiccup) keeps the lesson the server already sent on
+    // screen: swapping it for "Topic Not Found" made search engines' renderers
+    // file real lessons as soft 404s.
+    const notFound = !topicError || /^404\b/.test((topicError as Error).message ?? "");
+    const card = (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Card className="max-w-md w-full mx-4">
           <CardContent className="p-8 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 mx-auto mb-4">
               <AlertCircle className="h-8 w-8 text-destructive" />
             </div>
-            <h2 className="text-xl font-semibold mb-2">Topic Not Found</h2>
+            <h2 className="text-xl font-semibold mb-2">{notFound ? "Topic Not Found" : "Couldn't load this lesson"}</h2>
             <p className="text-muted-foreground mb-6">
-              The topic you're looking for doesn't exist or hasn't been generated yet.
+              {notFound
+                ? "The topic you're looking for doesn't exist or hasn't been generated yet."
+                : "Something went wrong on our side. Please try again in a moment."}
             </p>
-            <Button onClick={() => window.history.back()} data-testid="button-go-back">
-              Go Back
-            </Button>
+            {notFound ? (
+              <Button onClick={() => window.history.back()} data-testid="button-go-back">
+                Go Back
+              </Button>
+            ) : (
+              <Button onClick={() => window.location.reload()} data-testid="button-retry">
+                Try again
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>
     );
+    return notFound ? card : <SnapshotOr fallback={card} />;
   }
 
   // Sample topics are always fully accessible. Otherwise, trust the server's
@@ -992,7 +1006,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
       {topic.isPublic && <LessonFeedback topicId={topic.id} contentVersion={topic.contentVersion} />}
 
-      {slug && <RelatedTopics slug={slug} />}
+      {slug && <RelatedTopics slug={slug} category={topic.category} />}
 
       {/* Mobile table of contents — the desktop sidebar above is hidden below
           the lg breakpoint, so this Sheet (triggered from the sticky header)

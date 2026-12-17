@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Clock, ArrowRight } from "lucide-react";
 import TopicCover, { CategoryBadge } from "./TopicCover";
+import { canonicalCategory, fieldSlug } from "@/lib/categories";
 
 interface RelatedTopic {
   slug: string;
@@ -22,7 +23,8 @@ interface RelatedTopic {
  * the rest of the library instead of relying on the sitemap alone. Uses real
  * <a href> (wouter Link) so the links are followable.
  */
-export default function RelatedTopics({ slug }: { slug: string }) {
+export default function RelatedTopics({ slug, category }: { slug: string; category?: string | null }) {
+  const field = canonicalCategory(category);
   const { data: topics = [] } = useQuery<RelatedTopic[]>({
     queryKey: ["/api/topics", slug, "related"],
     enabled: !!slug,
@@ -35,14 +37,26 @@ export default function RelatedTopics({ slug }: { slug: string }) {
       <div className="container mx-auto px-6 py-12 sm:py-16">
         <div className="flex items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl font-semibold tracking-tight">Keep learning</h2>
-          <Link
-            href="/topics"
-            onClick={() => window.scrollTo(0, 0)}
-            className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
-            data-testid="link-related-browse-all"
-          >
-            Browse all <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex items-center gap-4 shrink-0">
+            {/* The lesson's field hub (/topics/<field>): a crawlable link into
+                every lesson in the same field. */}
+            <Link
+              href={`/topics/${fieldSlug(field)}`}
+              onClick={() => window.scrollTo(0, 0)}
+              className="text-sm text-primary hover:underline"
+              data-testid="link-related-field"
+            >
+              More {field} lessons
+            </Link>
+            <Link
+              href="/topics"
+              onClick={() => window.scrollTo(0, 0)}
+              className="text-sm text-primary hover:underline flex items-center gap-1"
+              data-testid="link-related-browse-all"
+            >
+              Browse all <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

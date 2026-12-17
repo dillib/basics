@@ -1,3 +1,4 @@
+import { rankRelated } from "./related";
 import { 
   users, topics, principles, quizzes, questions, progress, topicPurchases,
   quizAttempts, principleMastery, reviewSchedule, tutorSessions, tutorMessages,
@@ -26,6 +27,9 @@ import { db } from "./db";
 import { eq, ne, and, desc, inArray, sql, lte, gte, lt, asc, ilike } from "drizzle-orm";
 import { escapeLikePattern } from "./search-utils";
 
+/** A lesson as listed in "Keep learning": just what a link card needs. */
+export type RelatedLesson = Pick<Topic, "id" | "slug" | "title" | "description" | "category" | "difficulty" | "estimatedMinutes" | "level" | "redirectTo">;
+
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: InsertUser): Promise<User>;
@@ -38,7 +42,7 @@ export interface IStorage {
   getPublicTopics(): Promise<Topic[]>;
   searchPublicTopics(query: string, limit?: number): Promise<Topic[]>;
   getSampleTopics(): Promise<Topic[]>;
-  getRelatedTopics(topicId: string, category: string | null, limit?: number): Promise<Topic[]>;
+  getRelatedTopics(topicId: string, category: string | null, limit?: number): Promise<RelatedLesson[]>;
   getTrendingTopics(): Promise<Topic[]>;
   clearTrendingFlags(): Promise<void>;
   createTopic(topic: InsertTopic): Promise<Topic>;
@@ -269,42 +273,19 @@ export class DatabaseStorage implements IStorage {
   // Related topics for internal linking (crawlability + "next lesson" UX):
   // same category first, then top up with other public topics so a page is
   // never a dead end for either readers or Googlebot.
-  async getRelatedTopics(topicId: string, category: string | null, limit = 6): Promise<Topic[]> {
-    const results: Topic[] = [];
-    const seen = new Set<string>([topicId]);
-
-    if (category) {
-      const sameCat = await db
-        .select()
-        .from(topics)
-        .where(and(eq(topics.isPublic, true), eq(topics.category, category), ne(topics.id, topicId)))
-        .orderBy(desc(topics.createdAt))
-        .limit(limit);
-      for (const t of sameCat) {
-        if (!seen.has(t.id)) {
-          results.push(t);
-          seen.add(t.id);
-        }
-      }
-    }
-
-    if (results.length < limit) {
-      const fill = await db
-        .select()
-        .from(topics)
-        .where(and(eq(topics.isPublic, true), ne(topics.id, topicId)))
-        .orderBy(desc(topics.createdAt))
-        .limit(limit * 4);
-      for (const t of fill) {
-        if (results.length >= limit) break;
-        if (!seen.has(t.id)) {
-          results.push(t);
-          seen.add(t.id);
-        }
-      }
-    }
-
-    return results.slice(0, limit);
+  async getRelatedTopics(topicId: string, _category: string | null, limit = 6): Promise<RelatedLesson[]> {
+    // Light columns only: this runs on every lesson view, over every public lesson.
+    const all = await db
+      .select({
+        id: topics.id, slug: topics.slug, title: topics.title, description: topics.description,
+        category: topics.category, difficulty: topics.difficulty, estimatedMinutes: topics.estimatedMinutes,
+        level: topics.level, redirectTo: topics.redirectTo,
+      })
+      .from(topics)
+      .where(eq(topics.isPublic, true));
+    const self = all.find((t) => t.id === topicId) ?? (await this.getTopic(topicId));
+    if (!self) return [];
+    return rankRelated(self, all, limit);
   }
 
   async getTrendingTopics(): Promise<Topic[]> {

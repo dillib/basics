@@ -44,7 +44,8 @@ import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { summaryEmailReady } from "./kid-tutor/summary-email";
 import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
-import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt } from "./seo";
+import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt, lessonsByField, MIN_HUB_LESSONS } from "./seo";
+import { fieldSlug } from "../client/src/lib/categories";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
@@ -358,7 +359,13 @@ export async function registerRoutes(
         loc: `${base}${p}`,
       }));
 
-      const topics = await storage.getPublicTopics();
+      // Merged lessons 301 elsewhere: list only the target (Search Console
+      // reports redirecting sitemap URLs as "Page with redirect").
+      const topics = (await storage.getPublicTopics()).filter((t) => !t.redirectTo);
+      // Field hubs with enough lessons to be worth indexing.
+      for (const [field, lessons] of Array.from(lessonsByField(topics))) {
+        if (lessons.length >= MIN_HUB_LESSONS) entries.push({ loc: `${base}/topics/${fieldSlug(field)}` });
+      }
       for (const t of topics) {
         entries.push({ loc: `${base}/topic/${t.slug}`, lastmod: t.updatedAt || t.createdAt });
       }
@@ -375,6 +382,10 @@ export async function registerRoutes(
   // (topic titles rarely change) so social scrapers and the CDN don't
   // re-render on every hit. Falls back to the static logo on any failure.
   app.get('/og/:slug', async (req, res) => {
+    // Share images are for social cards, not search results: keep them out
+    // of the index (Search Console listed /og/* as crawled-not-indexed).
+    // Not disallowed in robots.txt, so social scrapers can still fetch them.
+    res.set('X-Robots-Tag', 'noindex');
     try {
       const slug = req.params.slug.replace(/\.png$/, "");
       const topic = await storage.getTopicBySlug(slug);

@@ -3,10 +3,12 @@ import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
 import { isBlocked } from "./moderation";
+import { fieldFromSlug } from "../client/src/lib/categories";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
   renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown, pickFeatured,
+  buildFieldMeta, renderFieldSnapshot, lessonsByField, LEGACY_REDIRECTS,
   type LessonLink,
 } from "./seo";
 
@@ -22,7 +24,8 @@ async function publicLessons() {
   const [all, samples, trending] = await Promise.all([storage.getPublicTopics(), storage.getSampleTopics(), storage.getTrendingTopics()]);
   const link = (t: { title: string; slug: string; category: string | null; description: string | null }): LessonLink =>
     ({ title: t.title, slug: t.slug, category: t.category, description: t.description });
-  const lessons = all.map(link);
+  // Merged lessons only 301 to their target: don't link them.
+  const lessons = all.filter((t) => !t.redirectTo).map(link);
   const featured = pickFeatured(samples, trending).map(link);
   lessonCache = { at: Date.now(), lessons, featured };
   return lessonCache;
@@ -64,6 +67,8 @@ export function serveStatic(app: Express) {
     const pathname = req.originalUrl.split("?")[0].replace(/\/+$/, "") || "/";
     const base = publicBaseUrl(req);
     try {
+      if (LEGACY_REDIRECTS[pathname]) return res.redirect(301, LEGACY_REDIRECTS[pathname]);
+
       // Markdown version of a lesson for AI assistants and agents, at its own
       // URL. Not content negotiation on the lesson URL: Cloudflare ignores
       // Vary, so a cached Markdown reply could be served to browsers.
@@ -112,6 +117,19 @@ export function serveStatic(app: Express) {
         return html(res, 404, injectMeta(indexHtml, { title: "Lesson not found | BasicsTutor", description: "This lesson doesn't exist.", url: `${base}${pathname}`, robots: "noindex" }));
       }
 
+      // Field hub: /topics/<field>, every lesson in one canonical field.
+      const hubMatch = pathname.match(/^\/topics\/([^/]+)$/);
+      if (hubMatch) {
+        const field = fieldFromSlug(decodeURIComponent(hubMatch[1]));
+        const { lessons } = await publicLessons();
+        const inField = field ? lessonsByField(lessons).get(field) ?? [] : [];
+        if (!field || inField.length === 0) {
+          return html(res, 404, injectMeta(indexHtml, { title: "Page not found | BasicsTutor", description: "This page doesn't exist.", url: `${base}${pathname}`, robots: "noindex" }));
+        }
+        cacheable(res);
+        return html(res, 200, injectContent(injectMeta(indexHtml, buildFieldMeta(field, base, inField)), renderFieldSnapshot(field, inField, lessons)));
+      }
+
       const pageMeta = buildPageMeta(pathname, base);
       if (pageMeta) {
         let body = injectMeta(indexHtml, pageMeta);
@@ -133,9 +151,14 @@ export function serveStatic(app: Express) {
         return html(res, 404, injectMeta(indexHtml, { title: "Page not found | BasicsTutor", description: "This page doesn't exist.", url: `${base}${pathname}`, robots: "noindex" }));
       }
     } catch (err) {
-      // A lookup failure isn't the same as "doesn't exist" -- fall back to
-      // the plain SPA shell rather than wrongly 404-ing a real page.
+      // A lookup failure isn't the same as "doesn't exist", so don't 404.
+      // But an empty shell with 200 is what Search Console files as a soft
+      // 404, so say "try again shortly" instead: 503 + Retry-After makes
+      // crawlers come back later. People still get the app, which loads the
+      // page itself. Never cached, so the edge can't keep serving the error.
       console.error("[SEO] Meta injection failed:", err);
+      res.set("Retry-After", "120").set("Cache-Control", "no-store");
+      return html(res, 503, indexHtml);
     }
     html(res, 200, indexHtml);
   });
