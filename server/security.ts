@@ -120,6 +120,14 @@ export const quickSearchLimiter = rateLimit({
   ...sharedOptions,
 });
 
+/** Read-only MCP server for AI agents (server/mcp.ts): no AI cost, but cap scrapers. */
+export const mcpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  message: { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests. Please slow down." } },
+  ...sharedOptions,
+});
+
 /** Thumbs up/down + feedback on lessons: generous for real readers, not for scripts. */
 export const feedbackLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour

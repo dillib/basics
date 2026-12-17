@@ -41,9 +41,10 @@ import { merchSummary, saveMerchRequest } from "./merch";
 import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
+import { registerMcpRoutes } from "./mcp";
 import { summaryEmailReady } from "./kid-tutor/summary-email";
 import { testPrepSummary } from "./test-prep/store";
-import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
+import { mcpLimiter, photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt } from "./seo";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
@@ -153,6 +154,7 @@ export async function registerRoutes(
 
   // -- KID TUTOR (server/kid-tutor): one-on-one reading, writing and math, K-8 --
   registerKidTutorRoutes(app);
+  registerMcpRoutes(app, mcpLimiter);
 
   // -- STRIPE WEBHOOK --
   app.post('/api/stripe/webhook', async (req: StripeWebhookRequest, res) => {
