@@ -236,6 +236,7 @@ export interface LessonLink {
   slug: string;
   category?: string | null;
   description?: string | null;
+  redirectTo?: string | null;
 }
 
 const lessonAnchor = (t: LessonLink) => `<a href="/topic/${encodeURIComponent(t.slug)}">${escapeHtml(cleanLessonTitle(t.title))}</a>`;
@@ -911,7 +912,9 @@ export function buildRobotsTxt(baseUrl: string): string {
 
 /** llms.txt: a plain map of the site for AI assistants (llmstxt.org). */
 export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
-  const sections = byField(lessons)
+  // Lessons that 301 elsewhere would send AI crawlers through a redirect to a
+  // page already listed under its own title.
+  const sections = byField(lessons.filter((t) => !t.redirectTo))
     .map(([field, ts]) => `## ${field}\n\n${ts.map((t) => `- [${t.title}](${baseUrl}/topic/${t.slug})${t.description ? `: ${clampDescription(plain(t.description), 140)}` : ""}`).join("\n")}`)
     .join("\n\n");
   return `# BasicsTutor

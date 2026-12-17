@@ -67,6 +67,15 @@ describe('robots.txt and llms.txt', () => {
     expect(t).toContain(`${base}/llms-full.txt`);
     expect(t).toContain(`${base}/topic/how-memory-works.md`);
   });
+
+  it('llms.txt leaves out lessons that redirect elsewhere', () => {
+    const t = buildLlmsTxt(base, [
+      { title: 'PEGY Ratio', slug: 'pegy-ratio', category: 'Business', redirectTo: 'how-stock-valuation-ratios-work' },
+      { title: 'How Stock Valuation Ratios Work', slug: 'how-stock-valuation-ratios-work', category: 'Business' },
+    ]);
+    expect(t).not.toContain('/topic/pegy-ratio');
+    expect(t).toContain(`${base}/topic/how-stock-valuation-ratios-work`);
+  });
 });
 
 describe('home featured lessons', () => {
