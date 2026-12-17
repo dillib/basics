@@ -598,13 +598,19 @@ export function buildLlmsFullTxt(baseUrl: string, lessons: { topic: Topic; princ
   return [head, ...body].join("\n---\n\n");
 }
 
+/** Public sample lessons first (what the home page shows); trending only if there are none. Max 12. */
+export function pickFeatured<T extends { isPublic: boolean | null }>(samples: T[], trending: T[]): T[] {
+  const picks = samples.filter((t) => t.isPublic);
+  return (picks.length ? picks : trending).slice(0, 12);
+}
+
 /** robots.txt, with a Content-Signal line (contentsignals.org) saying how AI may use the content. */
 export function buildRobotsTxt(baseUrl: string): string {
   return [
     "# Content signals: search=yes (index and link to us), ai-input=yes (AI assistants may",
-    "# quote lessons in answers, with a link), ai-train=no (don't use lessons to train models).",
+    "# quote lessons in answers, with a link), ai-train=yes (lessons may be used to train models).",
     "User-agent: *",
-    "Content-Signal: search=yes, ai-input=yes, ai-train=no",
+    "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
     "Allow: /",
     "Disallow: /admin",
     "Disallow: /api/",

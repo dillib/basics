@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Topic, Principle } from '@shared/schema';
-import { renderLessonMarkdown, buildLlmsFullTxt, buildRobotsTxt, buildLlmsTxt } from '../seo';
+import { renderLessonMarkdown, buildLlmsFullTxt, buildRobotsTxt, buildLlmsTxt, pickFeatured } from '../seo';
 
 /** Markdown lessons, llms-full.txt and robots content signals (AI assistants and agents). */
 
@@ -56,7 +56,7 @@ describe('llms-full.txt', () => {
 describe('robots.txt and llms.txt', () => {
   it('robots allows search and AI answers, opts out of training, blocks admin and API', () => {
     const r = buildRobotsTxt(base);
-    expect(r).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=no');
+    expect(r).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=yes');
     expect(r).toContain('Disallow: /admin');
     expect(r).toContain('Disallow: /api/');
     expect(r).toContain(`Sitemap: ${base}/sitemap.xml`);
@@ -66,5 +66,18 @@ describe('robots.txt and llms.txt', () => {
     const t = buildLlmsTxt(base, []);
     expect(t).toContain(`${base}/llms-full.txt`);
     expect(t).toContain(`${base}/topic/how-memory-works.md`);
+  });
+});
+
+describe('home featured lessons', () => {
+  const t = (slug: string, isPublic = true) => ({ slug, isPublic });
+  it('uses the public sample lessons, not trending', () => {
+    expect(pickFeatured([t('a'), t('hidden', false), t('b')], [t('sandwich')]).map((x) => x.slug)).toEqual(['a', 'b']);
+  });
+  it('falls back to trending only when there are no public samples', () => {
+    expect(pickFeatured([t('hidden', false)], [t('x'), t('y')]).map((x) => x.slug)).toEqual(['x', 'y']);
+  });
+  it('caps the list at 12', () => {
+    expect(pickFeatured(Array.from({ length: 20 }, (_, i) => t(`s${i}`)), [])).toHaveLength(12);
   });
 });

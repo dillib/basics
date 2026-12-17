@@ -6,7 +6,7 @@ import { isBlocked } from "./moderation";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
-  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown,
+  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown, pickFeatured,
   type LessonLink,
 } from "./seo";
 
@@ -15,12 +15,15 @@ import {
 let lessonCache: { at: number; lessons: LessonLink[]; featured: LessonLink[] } | null = null;
 async function publicLessons() {
   if (lessonCache && Date.now() - lessonCache.at < 5 * 60_000) return lessonCache;
-  const [all, trending] = await Promise.all([storage.getPublicTopics(), storage.getTrendingTopics()]);
+  // Featured = the hand-picked sample lessons the React home page shows
+  // (FeaturedTopics -> /api/sample-topics), so crawlers and people see the
+  // same list. Trending (from the refresh job) only fills in when there are
+  // no samples, so a stale trending batch can't headline the crawler page.
+  const [all, samples, trending] = await Promise.all([storage.getPublicTopics(), storage.getSampleTopics(), storage.getTrendingTopics()]);
   const link = (t: { title: string; slug: string; category: string | null; description: string | null }): LessonLink =>
     ({ title: t.title, slug: t.slug, category: t.category, description: t.description });
   const lessons = all.map(link);
-  const seen = new Set(trending.map((t) => t.slug));
-  const featured = [...trending.map(link), ...lessons.filter((t) => !seen.has(t.slug))].slice(0, 24);
+  const featured = pickFeatured(samples, trending).map(link);
   lessonCache = { at: Date.now(), lessons, featured };
   return lessonCache;
 }
