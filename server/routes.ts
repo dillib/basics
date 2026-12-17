@@ -3,6 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./auth";
 import { generateQuizQuestions, generateTutorResponse } from "./ai";
+import { canStartQuiz } from "./quiz-access";
 import { generateQuickTopic } from "./fastAI";
 import { processGenerationJob } from "./generation";
 import { getUncachableStripeClient } from "./stripeClient";
@@ -794,7 +795,9 @@ export async function registerRoutes(
       const topic = await storage.getTopic(topicId);
       
       if (!topic) return res.status(404).json({ message: "Topic not found" });
-      if (!topic.isSample && !userId) return res.status(401).json({ message: "Sign in required" });
+      if (!canStartQuiz(config.features.monetizationEnabled, topic, userId)) {
+        return res.status(401).json({ message: "Sign in required" });
+      }
 
       const principles = await storage.getPrinciplesByTopic(topicId);
       const questions = await generateQuizQuestions(topic.title, principles);
