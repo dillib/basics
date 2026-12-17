@@ -99,6 +99,10 @@ export function rankLessons<T extends Pick<Topic, "title" | "description" | "cat
       const desc = (t.description ?? "").toLowerCase();
       const field = canonicalCategory(t.category).toLowerCase();
       let score = title.includes(phrase) ? 10 : 0;
+      // The title is exactly the asked concept ("How the Internet Works" for
+      // "how does the internet work"), not a narrower one ("Fiber Optic Internet").
+      const titleWords = queryWords(t.title);
+      if (titleWords.length && titleWords.every((w) => words.includes(w))) score += 4;
       for (const w of words) {
         if (new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(title)) score += 5;
         else if (field.includes(w)) score += 2;

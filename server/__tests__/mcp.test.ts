@@ -84,6 +84,16 @@ describe('search ranking', () => {
   it('drops filler words and plurals', () => {
     expect(queryWords('How do vaccines work?')).toEqual(['vaccine']);
   });
+  it('puts the exact concept above narrower lessons that share a word', () => {
+    const lib = [
+      { title: 'How Fiber Optic Internet Works', description: '', category: 'Technology' },
+      { title: 'How the Internet Works', description: '', category: 'Technology' },
+      { title: 'How DNS Works', description: 'The internet phone book.', category: 'Technology' },
+    ];
+    expect(rankLessons('how does the internet work', lib).map((l) => l.title)).toEqual([
+      'How the Internet Works', 'How Fiber Optic Internet Works', 'How DNS Works',
+    ]);
+  });
   it('ranks title matches over description matches and returns nothing for filler-only queries', () => {
     expect(rankLessons('vaccines', lessons).map((l) => l.slug)).toEqual(['how-vaccines-work', 'how-the-immune-system-works']);
     expect(rankLessons('how does it work', lessons)).toEqual([]);
