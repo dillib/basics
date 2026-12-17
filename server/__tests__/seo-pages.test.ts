@@ -198,6 +198,7 @@ describe('markdown lessons (cycle 1b)', () => {
   it('robots.txt keeps the rules and adds the content signal', () => {
     const txt = buildRobotsTxt(BASE);
     expect(txt).toContain(`Content-Signal: ${CONTENT_SIGNAL}`);
+    expect(txt).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=yes');
     expect(txt).toContain('Disallow: /admin\nDisallow: /api/');
     expect(txt).toContain(`Sitemap: ${BASE}/sitemap.xml`);
     expect(txt.indexOf('User-agent: *')).toBeLessThan(txt.indexOf('Content-Signal'));

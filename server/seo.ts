@@ -636,9 +636,9 @@ export function buildLlmsFullTxt(baseUrl: string, lessons: { topic: Topic; princ
 /**
  * Content signals (Cloudflare Content Signals Policy): search = index and
  * link to us; ai-input = use a lesson to answer a question in real time,
- * with a link; ai-train = train AI models. Pranav decides ai-train.
+ * with a link; ai-train = train AI models. ai-train=yes chosen by Pranav (Dec 17) for reach.
  */
-export const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
+export const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=yes";
 
 export function buildRobotsTxt(baseUrl: string): string {
   return `# Content signals: search = building a search index and showing links and short excerpts;
