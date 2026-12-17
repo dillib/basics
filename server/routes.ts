@@ -37,6 +37,8 @@ import { verifyUnsubscribe } from "./email-unsubscribe";
 import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
 import { accessFor, isOwnerEmail } from "./admin-access";
+import { merchSummary, saveMerchRequest } from "./merch";
+import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
@@ -257,6 +259,18 @@ export async function registerRoutes(
             <a href="${publicBaseUrl(req)}" style="display:inline-block;margin-top:16px;color:#a78bfa;text-decoration:none;font-weight:600">Back to BasicsTutor</a>
           </div>
         </body></html>`);
+  });
+
+  // -- MERCH (interest capture; nothing is for sale yet) --
+  app.post('/api/merch/request', formLimiter, async (req: Request, res) => {
+    try {
+      const problem = merchRequestError(req.body ?? {});
+      if (problem) throw Errors.badRequest(problem);
+      await saveMerchRequest({ email: req.body.email, item: req.body.item, size: req.body.size || undefined });
+      res.status(201).json({ success: true });
+    } catch (error) {
+      return handleError(error, res, 'Merch Request');
+    }
   });
 
   // -- WAITLIST (Pro interest capture) --
@@ -1494,6 +1508,14 @@ export async function registerRoutes(
   app.get('/api/admin/admins', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
       const admins = await storage.getAdminUsers();
       res.json(admins.map((a) => ({ ...a, isOwner: isOwnerEmail(a.email) })));
+  });
+
+  app.get('/api/admin/merch', isAuthenticated, isAdmin, async (_req: Request, res) => {
+    try {
+      res.json(await merchSummary());
+    } catch (error) {
+      handleError(error, res, 'Merch Requests');
+    }
   });
 
   app.get('/api/admin/waitlist', isAuthenticated, isAdmin, async (req: Request, res) => {

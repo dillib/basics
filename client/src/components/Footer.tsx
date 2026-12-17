@@ -7,6 +7,7 @@ const footerLinks = {
     { label: "The Method", href: "/why" },
     { label: "Topics", href: "/topics" },
     { label: "Pricing", href: "/pricing" },
+    { label: "Merch", href: "/merch" },
     { label: "Dashboard", href: "/dashboard" },
   ],
   support: [

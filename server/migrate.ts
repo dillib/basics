@@ -151,6 +151,16 @@ async function migrate() {
       );
       CREATE INDEX IF NOT EXISTS kid_tutor_sessions_created ON kid_tutor_sessions(created_at);
 
+      -- Merch requests (server/merch.ts): who wants which item, before we stock it.
+      CREATE TABLE IF NOT EXISTS merch_requests (
+        id VARCHAR(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        email TEXT NOT NULL,
+        item VARCHAR(64) NOT NULL,
+        size VARCHAR(32),
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS merch_requests_email_item ON merch_requests(email, item);
+
       -- Search intake outcomes per day (server/intake.ts): the Jev before/after
       -- number -- how often a search ends on an existing lesson vs. new vs. clarified.
       CREATE TABLE IF NOT EXISTS search_intake_daily (

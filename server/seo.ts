@@ -357,7 +357,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
 };
 
 /** Signed-in or transactional pages: never index them. */
-export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/success", "/checkout/cancel"];
+export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/success", "/checkout/cancel", "/merch"];
 
 /** A student's study set: private (unguessable link), never indexed. */
 const STUDY_SET = /^\/test-prep\/[A-Za-z0-9_-]+$/;

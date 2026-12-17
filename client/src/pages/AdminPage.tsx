@@ -23,6 +23,7 @@ import AdminFeedback from "@/components/admin/AdminFeedback";
 import AdminTraffic from "@/components/admin/AdminTraffic";
 import AdminAccess, { errorText } from "@/components/admin/AdminAccess";
 import AdminWaitlist from "@/components/admin/AdminWaitlist";
+import AdminMerch from "@/components/admin/AdminMerch";
 import { format, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import type { User, Topic, TopicPurchase, SupportRequest, SupportMessage } from "@shared/schema";
 
@@ -1322,6 +1323,9 @@ export default function AdminPage() {
           <TabsTrigger value="waitlist" data-testid="tab-waitlist">
             Waitlist
           </TabsTrigger>
+          <TabsTrigger value="merch" data-testid="tab-merch">
+            Merch
+          </TabsTrigger>
           {adminCheck.isOwner && (
             <TabsTrigger value="access" data-testid="tab-access">
               Access
@@ -1359,6 +1363,10 @@ export default function AdminPage() {
 
         <TabsContent value="waitlist" id="waitlist">
           <AdminWaitlist />
+        </TabsContent>
+
+        <TabsContent value="merch" id="merch">
+          <AdminMerch />
         </TabsContent>
 
         {adminCheck.isOwner && (
