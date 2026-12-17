@@ -1,6 +1,6 @@
 import { cleanLessonTitle } from "@shared/lessonTitle";
 import { useState, useEffect, useMemo } from "react";
-import { useLocation, Link } from "wouter";
+import { useLocation, useParams, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Topic, User } from "@shared/schema";
 import Footer from "@/components/Footer";
 import GenerationProgress from "@/components/GenerationProgress";
-import { canonicalCategory, CANONICAL_ORDER } from "@/lib/categories";
+import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import TopicCover, { CategoryBadge } from "@/components/TopicCover";
 import { LEVELS, LEVEL_LABELS, LEVEL_HINTS, type Level } from "@shared/levels";
@@ -29,7 +29,13 @@ const difficultyColors: Record<string, string> = {
 
 export default function TopicsPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  // /topics/<field> (a field hub, server/seo.ts) opens with that field picked.
+  const { field: fieldParam } = useParams<{ field?: string }>();
+  const hubField = fieldParam ? fieldFromSlug(fieldParam) : null;
+  const [selectedCategory, setSelectedCategory] = useState(hubField ?? "All");
+  useEffect(() => {
+    if (hubField) setSelectedCategory(hubField);
+  }, [hubField]);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [location] = useLocation();
   const [newTopicTitle, setNewTopicTitle] = useState(() => {
@@ -151,7 +157,7 @@ export default function TopicsPage() {
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto mb-12">
           <h1 className="text-3xl sm:text-4xl font-bold text-center mb-4" data-testid="text-topics-title">
-            Explore Topics
+            {hubField ? `${hubField} lessons` : "Explore Topics"}
           </h1>
           <p className="text-lg text-muted-foreground text-center mb-8">
             Choose any topic and learn it from its fundamental building blocks.

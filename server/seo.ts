@@ -2,7 +2,7 @@ import type { Request } from "express";
 import type { Topic, Principle } from "@shared/schema";
 import type { FaqItem } from "@shared/lesson-qa";
 import { isLevel, LEVEL_LABELS } from "@shared/levels";
-import { canonicalCategory, CANONICAL_ORDER } from "../client/src/lib/categories";
+import { canonicalCategory, CANONICAL_ORDER, fieldSlug } from "../client/src/lib/categories";
 import { lessonTitleTag, cleanLessonTitle, lessonByline } from "@shared/lessonTitle";
 import { adviceKind, ADVICE_NOTE } from "@shared/advice";
 import { faqCategories } from "../client/src/data/helpFaqs";
@@ -143,7 +143,8 @@ export function buildTopicMeta(topic: Topic, baseUrl: string, principles: Princi
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
       { "@type": "ListItem", position: 2, name: "Topic Library", item: `${baseUrl}/topics` },
-      { "@type": "ListItem", position: 3, name: lessonName, item: url },
+      { "@type": "ListItem", position: 3, name: canonicalCategory(topic.category), item: `${baseUrl}/topics/${fieldSlug(canonicalCategory(topic.category))}` },
+      { "@type": "ListItem", position: 4, name: lessonName, item: url },
     ],
   };
 
@@ -292,7 +293,7 @@ export function renderContentSnapshot(topic: Topic, principles: Principle[], rel
   // Crawlable links: where this lesson sits, and where to go next. Without
   // them, crawlers that don't run JavaScript (and link equity) dead-end here.
   const field = canonicalCategory(topic.category);
-  const crumbs = `<nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/topics">Topic Library</a> › <span>${escapeHtml(field)}</span></nav>`;
+  const crumbs = `<nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/topics">Topic Library</a> › <a href="/topics/${fieldSlug(field)}">${escapeHtml(field)}</a></nav>`;
   const relatedHtml = related.length
     ? `\n    <section class="mb-10">
       <h2 class="text-xl font-semibold mb-3">Keep learning</h2>
@@ -371,6 +372,32 @@ export function isNoindexPath(path: string): boolean {
   return NOINDEX_PATHS.includes(path) || STUDY_SET.test(path) || TUTOR_SESSION.test(path) || REFERENCE_SHEET.test(path);
 }
 
+/** Old or guessed URLs with a real page today: 301 so their signals move over. */
+export const LEGACY_REDIRECTS: Record<string, string> = {
+  "/privacy-policy": "/privacy",
+  "/terms-of-service": "/terms",
+  "/terms-and-conditions": "/terms",
+  "/library": "/topics",
+};
+
+/**
+ * Where a request on the wrong host should go: the apex (basicstutor.com) and
+ * any other non-canonical host serving the site 301 to PUBLIC_URL's host, so
+ * Google sees one copy of every page. Only GET/HEAD page requests: /api stays
+ * put so sign-in callbacks and webhooks keep their host. Null = no redirect.
+ */
+export function canonicalHostRedirect(method: string, host: string | undefined, originalUrl: string, publicUrl = process.env.PUBLIC_URL): string | null {
+  if (!publicUrl || !host || (method !== "GET" && method !== "HEAD")) return null;
+  if (originalUrl === "/api" || originalUrl.startsWith("/api/")) return null;
+  let canonical: URL;
+  try { canonical = new URL(publicUrl); } catch { return null; }
+  const want = canonical.host.toLowerCase();
+  const got = host.toLowerCase();
+  // Only the apex of the canonical www host (not localhost, onrender.com, previews).
+  if (got === want || !want.startsWith("www.") || got !== want.slice(4)) return null;
+  return `${canonical.origin}${originalUrl}`;
+}
+
 /** Every client route; anything else is a real 404 (not a soft-404 200). */
 export function isKnownPath(path: string): boolean {
   return path in PAGE_META || isNoindexPath(path) || /^\/topic\/[^/]+$/.test(path);
@@ -414,7 +441,7 @@ function byField(lessons: LessonLink[]): [string, LessonLink[]][] {
 export function renderLibrarySnapshot(lessons: LessonLink[]): string {
   const groups = byField(lessons)
     .map(([field, ts]) => `    <section class="mb-8">
-      <h2 class="text-xl font-semibold mb-2">${escapeHtml(field)}</h2>
+      <h2 class="text-xl font-semibold mb-2"><a href="/topics/${fieldSlug(field)}">${escapeHtml(field)}</a></h2>
       <ul class="list-disc pl-5 space-y-1">${ts.map((t) => `<li>${lessonAnchor(t)}</li>`).join("")}</ul>
     </section>`)
     .join("\n");
@@ -422,6 +449,103 @@ export function renderLibrarySnapshot(lessons: LessonLink[]): string {
     <h1 class="text-3xl sm:text-4xl font-bold mb-3">Topic Library</h1>
     <p class="text-lg text-muted-foreground mb-8">${lessons.length} lessons, each explained from first principles.</p>
 ${groups}
+  </main>`;
+}
+
+// -- Field hub pages (/topics/<field>) ---------------------------------------
+// One page per canonical field, listing every lesson in it. They give each
+// lesson a second link in besides /topics, and give search engines a page per
+// subject to rank and crawl from.
+
+/** A hub with fewer lessons than this is too thin to index (noindex, not in the sitemap). */
+export const MIN_HUB_LESSONS = 3;
+
+/** Answer-first intro for each field's hub page. */
+export const FIELD_INTRO: Record<string, string> = {
+  "Mind & Brain": "How thinking, memory, emotion and behavior work, explained from the brain up: what is really going on when you learn, focus, decide or feel.",
+  "Biology & Health": "How living things work, from cells and genes to the human body, nutrition and medicine, each explained from the basic processes up.",
+  "Physics": "How the physical world works: energy, forces, motion, light and matter, built up from a few basic laws so the formulas make sense.",
+  "Chemistry": "How atoms and molecules combine, react and store energy, explained from the basic rules of matter, with everyday examples.",
+  "Earth & Environment": "How the planet works: climate, weather, rocks, oceans and ecosystems, and how people change them, from first principles.",
+  "Math & Statistics": "Math explained from the ground up: numbers, factors, fractions, algebra, probability and statistics, with the reason behind every rule.",
+  "Business & Economics": "How money, markets and companies work: pricing, trade, investing, marketing and strategy, explained from the basic incentives up.",
+  "Technology": "How the technology around you works, from batteries and engines to computers, the internet and AI, explained from the basic science up.",
+  "Philosophy & Thinking": "Clear thinking explained: logic, reasoning, systems thinking, ethics and the big questions, broken into ideas you can actually use.",
+  "Personal Development": "How habits, focus, motivation and learning work, explained from first principles so you can change them on purpose.",
+  "Society & Politics": "How societies run: governments, laws, elections, history, cities and culture, explained from the basic problems they solve.",
+  "Science": "Big ideas in science explained simply, from how we know what we know to the questions science is still working on.",
+  "Other": "More lessons explained from first principles: each topic broken into the few truths it rests on, then rebuilt until it clicks.",
+};
+
+/** Meta + CollectionPage/BreadcrumbList markup for a field hub. */
+export function buildFieldMeta(field: string, baseUrl: string, lessons: LessonLink[]): PageMeta {
+  const url = `${baseUrl}/topics/${fieldSlug(field)}`;
+  const intro = FIELD_INTRO[field] ?? FIELD_INTRO.Other;
+  const fullTitle = `${field} Lessons, Explained Simply | BasicsTutor`;
+  const title = fullTitle.length <= 60 ? fullTitle : `${field} Lessons | BasicsTutor`;
+  return {
+    title,
+    description: clampDescription(`${lessons.length} free ${field.toLowerCase()} lessons. ${intro}`),
+    url,
+    image: `${baseUrl}${DEFAULT_IMAGE}`,
+    type: "website",
+    ...(lessons.length < MIN_HUB_LESSONS ? { robots: "noindex" } : {}),
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "CollectionPage",
+          name: `${field} lessons`,
+          description: intro,
+          url,
+          isPartOf: { "@id": `${baseUrl}/#website` },
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: lessons.length,
+            itemListElement: lessons.map((t, i) => ({ "@type": "ListItem", position: i + 1, url: `${baseUrl}/topic/${t.slug}`, name: cleanLessonTitle(t.title) })),
+          },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+            { "@type": "ListItem", position: 2, name: "Topic Library", item: `${baseUrl}/topics` },
+            { "@type": "ListItem", position: 3, name: field, item: url },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+/** Lessons grouped per field, for hubs and the sitemap. */
+export function lessonsByField(lessons: LessonLink[]): Map<string, LessonLink[]> {
+  return new Map(byField(lessons));
+}
+
+/** Crawlable field hub: intro, every lesson in the field, links to the other fields. */
+export function renderFieldSnapshot(field: string, lessons: LessonLink[], all: LessonLink[]): string {
+  const intro = FIELD_INTRO[field] ?? FIELD_INTRO.Other;
+  const others = byField(all)
+    .filter(([f, ts]) => f !== field && ts.length >= MIN_HUB_LESSONS)
+    .map(([f, ts]) => `<li><a href="/topics/${fieldSlug(f)}">${escapeHtml(f)}</a> (${ts.length})</li>`)
+    .join("");
+  const items = lessons
+    .map((t) => `<li>${lessonAnchor(t)}${t.description ? ` <span class="text-muted-foreground">${escapeHtml(plain(t.description))}</span>` : ""}</li>`)
+    .join("");
+  return `<main class="container mx-auto px-6 py-12">
+    <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/topics">Topic Library</a> › <span>${escapeHtml(field)}</span></nav>
+    <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(field)} lessons</h1>
+    <p class="text-lg text-muted-foreground mb-8">${escapeHtml(intro)}</p>
+    <section class="mb-10">
+      <h2 class="text-xl font-semibold mb-3">All ${lessons.length} ${escapeHtml(field.toLowerCase())} lessons</h2>
+      <ul class="list-disc pl-5 space-y-2">${items}</ul>
+    </section>
+    ${others ? `<section class="mb-10">
+      <h2 class="text-xl font-semibold mb-3">Other fields</h2>
+      <ul class="list-disc pl-5 space-y-1">${others}</ul>
+    </section>` : ""}
+    <p><a href="/topics">Browse all lessons</a></p>
   </main>`;
 }
 
@@ -634,7 +758,6 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 - [Homework help](${baseUrl}/homework): step-by-step help with homework, K-12, from a photo or typed question; guides with hints instead of giving answers
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 - [All lessons in full](${baseUrl}/llms-full.txt): every lesson as one Markdown file
-- MCP server for AI agents: ${baseUrl}/mcp (Streamable HTTP, read-only, no sign-in). Tools: search_lessons, get_lesson, list_fields, learning_tools
 
 Every lesson is also available as Markdown: add \`.md\` to its URL (for example ${baseUrl}/topic/how-memory-works.md).
 

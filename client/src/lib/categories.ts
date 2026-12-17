@@ -39,3 +39,13 @@ export function canonicalCategory(raw: string | null | undefined): string {
   }
   return FALLBACK;
 }
+
+/** URL slug for a canonical field: "Math & Statistics" -> "math-and-statistics". */
+export function fieldSlug(name: string): string {
+  return name.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/** The canonical field for a hub slug, or null if there is no such field. */
+export function fieldFromSlug(slug: string): string | null {
+  return CANONICAL_ORDER.find((name) => fieldSlug(name) === slug) ?? null;
+}
