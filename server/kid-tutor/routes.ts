@@ -1,10 +1,11 @@
 import express, { type Express, type Request, type Response } from "express";
 import { checkRequest, lint } from "../safety";
-import { kidTutorLimiter, kidTutorStartLimiter } from "../security";
+import { formLimiter, kidTutorLimiter, kidTutorStartLimiter } from "../security";
 import { KID_TUTOR_LIMITS, isGrade, isInterest, isSubject, type Difficulty, type PastProblem, type TutorMessage, type TutorMode } from "@shared/kid-tutor";
 import { makePlan } from "./plan";
 import { newState, nextState, tutorTurn } from "./turn";
 import { createSession, getSession, saveTurn, toClient } from "./store";
+import { claimSummarySlot, isEmail, summaryEmail, summaryEmailReady } from "./summary-email";
 
 const EXPIRED = "This tutoring session has ended or doesn't exist.";
 const IMAGE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -96,6 +97,24 @@ export function registerKidTutorRoutes(app: Express): void {
     const s = await getSession(String(req.params.id).slice(0, 40));
     if (!s) return res.status(404).json({ message: EXPIRED });
     res.json(toClient(s));
+  }));
+
+  // "Email this to a parent" once a session is finished. The address is
+  // used for this one email and not stored (see summary-email.ts).
+  app.post("/api/kid-tutor/:id/summary", formLimiter, safe(async (req, res) => {
+    if (!summaryEmailReady()) return res.status(503).json({ message: "Email summaries aren't available yet." });
+    const email = req.body?.email;
+    if (!isEmail(email)) return res.status(422).json({ message: "Enter a valid email address." });
+    const s = await getSession(String(req.params.id).slice(0, 40));
+    if (!s) return res.status(404).json({ message: EXPIRED });
+    const client = toClient(s);
+    if (client.status !== "done" || !client.recap) return res.status(409).json({ message: "Finish the problem first, then you can send the summary." });
+    if (!(await claimSummarySlot(s.id))) return res.status(429).json({ message: "This summary has already been sent a few times." });
+    const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+    const { subject, html } = summaryEmail(client, base);
+    const { sendEmail } = await import("../email");
+    await sendEmail({ to: email.trim(), subject, html });
+    res.json({ sent: true });
   }));
 
   app.post("/api/kid-tutor/:id/message", kidTutorLimiter, safe(async (req, res) => {

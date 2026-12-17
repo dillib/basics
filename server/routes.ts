@@ -41,6 +41,7 @@ import { merchSummary, saveMerchRequest } from "./merch";
 import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
+import { summaryEmailReady } from "./kid-tutor/summary-email";
 import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt } from "./seo";
@@ -236,7 +237,7 @@ export async function registerRoutes(
 
   // Public runtime configuration for the client (feature flags, etc.)
   app.get('/api/config', (_req, res) => {
-    res.json({ monetizationEnabled: config.features.monetizationEnabled });
+    res.json({ monetizationEnabled: config.features.monetizationEnabled, parentSummaryEmail: summaryEmailReady() });
   });
 
   // One-click email unsubscribe (HMAC-signed link from review-reminder emails).

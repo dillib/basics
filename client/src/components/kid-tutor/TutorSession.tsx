@@ -5,11 +5,14 @@ import { Button } from "@/components/ui/button";
 import { KID_TUTOR_LIMITS, SUBJECT_LABELS, gradeName, nextDifficulty, type ClientTutorSession, type TutorMessage } from "@shared/kid-tutor";
 import { getSession, loadPrefs, nextProblem, rememberFinished, savePrefs, sendMessage, startSession } from "@/lib/kidTutorSessions";
 import { canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
+import { useAppConfig } from "@/hooks/useAppConfig";
+import ParentSummary from "./ParentSummary";
 
 const QUICK = ["I'm stuck", "Can you say it another way?", "Why does that work?"];
 
 /** /tutor/:id: the one-on-one session. */
 export default function TutorSession() {
+  const { parentSummaryEmail } = useAppConfig();
   const [, params] = useRoute("/tutor/:id");
   const [, setLocation] = useLocation();
   const id = params?.id ?? "";
@@ -209,8 +212,11 @@ export default function TutorSession() {
           </div>
           {s.recap && (
             <details className="mt-5 rounded-xl border bg-card p-4 text-sm">
-              <summary className="cursor-pointer font-semibold">For grown-ups: how it went</summary>
+              <summary className="cursor-pointer font-semibold">
+                For grown-ups: how it went{parentSummaryEmail ? " (and email it to yourself)" : ""}
+              </summary>
               <p className="mt-2 text-muted-foreground">{s.recap}</p>
+              {parentSummaryEmail && <ParentSummary sessionId={s.id} />}
             </details>
           )}
         </section>

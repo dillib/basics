@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 interface AppConfig {
   monetizationEnabled: boolean;
+  /** Real email is set up, so "email this summary to a parent" can be offered. */
+  parentSummaryEmail: boolean;
 }
 
 /**
@@ -15,5 +17,5 @@ export function useAppConfig(): AppConfig {
     staleTime: 5 * 60 * 1000,
   });
 
-  return { monetizationEnabled: data?.monetizationEnabled ?? false };
+  return { monetizationEnabled: data?.monetizationEnabled ?? false, parentSummaryEmail: data?.parentSummaryEmail ?? false };
 }
