@@ -17,8 +17,17 @@ export interface WorksheetProblem {
   a: string;
 }
 
+/** Hub sections, in display order. */
+export const WORKSHEET_GROUPS = [
+  { id: "factors", h2: "GCF, LCM and factors worksheets", intro: "Greatest common factor, least common multiple and prime factorization, with word problems. Grades 5-7." },
+  { id: "grade-6", h2: "Grade 6 math worksheets", intro: "Ratios, percents, fractions and decimals, exponents and order of operations, integers and one-step equations." },
+  { id: "grade-3", h2: "Grade 3 math worksheets", intro: "Multiplication, division, fractions, rounding, adding and subtracting to 1,000, and area and perimeter." },
+] as const;
+export type WorksheetGroup = (typeof WORKSHEET_GROUPS)[number]["id"];
+
 export interface Worksheet {
   slug: string;
+  group: WorksheetGroup;
   /** <title>, at most 60 characters with the brand. */
   title: string;
   h1: string;
@@ -66,10 +75,12 @@ export function gcd(a: number, b: number): number {
 }
 export const lcm = (a: number, b: number) => (a / gcd(a, b)) * b;
 
+/** 2 -> "²"; 1 -> "" (no exponent shown). */
+const sup = (e: number) => (e === 1 ? "" : String(e).split("").map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]).join(""));
+
 /** "2² × 3 × 5" */
 export function primeFactorization(n: number): string {
   const parts: string[] = [];
-  const sup = (e: number) => (e === 1 ? "" : String(e).split("").map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]).join(""));
   for (let p = 2; p * p <= n; p++) {
     let e = 0;
     while (n % p === 0) { n /= p; e++; }
@@ -264,11 +275,295 @@ function grade3FractionProblems(): WorksheetProblem[] {
   return [...shaded, ...sameDen, ...sameNum, ...whole].slice(0, COUNT);
 }
 
+/** Whole numbers with a true minus sign: -7 -> "−7". */
+const signed = (n: number) => (n < 0 ? `−${-n}` : String(n));
+
+/** Two numbers that share exactly the factor g (a < b). */
+function sharedPair(r: ReturnType<typeof rng>, gLo = 2, gHi = 12, mHi = 9) {
+  const g = r.int(gLo, gHi), m = r.int(2, mHi), n = r.int(2, mHi);
+  if (m === n || gcd(m, n) !== 1) return null;
+  return { a: g * Math.min(m, n), b: g * Math.max(m, n), g };
+}
+
+function gcfWordProblems(): WorksheetProblem[] {
+  const r = rng("gcf-word-problems");
+  type P = { a: number; b: number; g: number };
+  const templates: ((p: P) => WorksheetProblem)[] = [
+    ({ a, b, g }) => ({
+      q: `A teacher has ${a} pencils and ${b} erasers to pack into identical kits, with nothing left over. What is the greatest number of kits the teacher can make?`,
+      a: `${g} kits (${a / g} pencils and ${b / g} erasers in each)`,
+    }),
+    ({ a, b, g }) => ({
+      q: `A florist has ${a} roses and ${b} tulips. What is the greatest number of identical bouquets the florist can make using every flower?`,
+      a: `${g} bouquets (${a / g} roses and ${b / g} tulips in each)`,
+    }),
+    ({ a, b, g }) => ({
+      q: `Two ribbons are ${a} cm and ${b} cm long. You cut both into pieces that are all the same length, with nothing left over. What is the longest each piece can be?`,
+      a: `${g} cm`,
+    }),
+    ({ a, b, g }) => ({
+      q: `A rectangular floor is ${a} feet by ${b} feet. What is the largest square tile, with sides a whole number of feet, that covers it exactly with no cutting?`,
+      a: `${g} feet by ${g} feet`,
+    }),
+    ({ a, b, g }) => ({
+      q: `A club has ${a} girls and ${b} boys. They split into teams that each have the same number of girls and the same number of boys, with everyone on a team. What is the greatest number of teams?`,
+      a: `${g} teams (${a / g} girls and ${b / g} boys on each)`,
+    }),
+  ];
+  let i = 0;
+  return unique(COUNT, () => {
+    const p = sharedPair(r);
+    return p ? templates[i++ % templates.length](p) : null;
+  });
+}
+
+function gcfAndLcmProblems(): WorksheetProblem[] {
+  const r = rng("gcf-and-lcm");
+  const pairs = unique(14, () => {
+    const a = r.int(4, 30), b = r.int(4, 30);
+    if (a === b || gcd(a, b) === 1) return null;
+    const [x, y] = [Math.min(a, b), Math.max(a, b)];
+    if (x === 12 && y === 18) return null; // the worked example
+    return { q: `Find the GCF and LCM of ${x} and ${y}.`, a: `GCF = ${gcd(x, y)}, LCM = ${lcm(x, y)}` };
+  });
+  let i = 0;
+  const words = unique(6, () => {
+    const kind = i++ % 3;
+    if (kind === 2) {
+      const p = sharedPair(r, 2, 8);
+      if (!p) return null;
+      return { q: `You have ${p.a} apples and ${p.b} oranges to put into identical bags, using all the fruit. What is the greatest number of bags you can fill?`, a: `${p.g} bags (GCF)` };
+    }
+    const a = r.int(4, 15), b = r.int(4, 15);
+    if (a === b || a % b === 0 || b % a === 0) return null;
+    return kind === 0
+      ? { q: `Bus A leaves every ${a} minutes and Bus B leaves every ${b} minutes. They just left together. In how many minutes will they next leave together?`, a: `${lcm(a, b)} minutes (LCM)` }
+      : { q: `One light blinks every ${a} seconds and another blinks every ${b} seconds. They just blinked together. In how many seconds will they next blink together?`, a: `${lcm(a, b)} seconds (LCM)` };
+  });
+  return [...pairs, ...words].slice(0, COUNT);
+}
+
+function gcfDistributiveProblems(): WorksheetProblem[] {
+  const r = rng("gcf-distributive-property");
+  const make = () => {
+    const g = r.int(2, 12), m = r.int(1, 12), n = r.int(1, 12);
+    if (m === n || gcd(m, n) !== 1 || g * m > 100 || g * n > 100) return null;
+    return { g, m, n, a: g * m, b: g * n };
+  };
+  const numbers = unique(12, () => {
+    const t = make();
+    if (!t || (t.a === 36 && t.b === 8)) return null; // the worked example
+    return { q: `Use the GCF to rewrite ${t.a} + ${t.b} as a product.`, a: `${t.g}(${t.m} + ${t.n})` };
+  });
+  const algebra = unique(8, () => {
+    const t = make();
+    if (!t) return null;
+    return { q: `Factor out the GCF: ${t.a}x + ${t.b}`, a: `${t.g}(${t.m === 1 ? "" : t.m}x + ${t.n})` };
+  });
+  return [...numbers, ...algebra].slice(0, COUNT);
+}
+
+function percentProblems(): WorksheetProblem[] {
+  const r = rng("grade-6-percents");
+  const P = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80] as const;
+  const of = unique(7, () => {
+    const p = r.pick(P), n = 20 * r.int(1, 15);
+    return { q: `What is ${p}% of ${n}?`, a: String((p * n) / 100) };
+  });
+  const toFrac = unique(3, () => {
+    const p = r.pick(P);
+    return { q: `Write ${p}% as a fraction in simplest form.`, a: frac(p, 100) };
+  });
+  const toDec = unique(3, () => {
+    const p = r.pick(P);
+    return { q: `Write ${p}% as a decimal.`, a: String(p / 100) };
+  });
+  const whole = unique(4, () => {
+    const p = r.pick(P), n = 20 * r.int(1, 10);
+    return { q: `${(p * n) / 100} is ${p}% of what number?`, a: String(n) };
+  });
+  const items = ["jacket", "backpack", "bike", "video game", "pair of shoes"] as const;
+  const sale = unique(3, () => {
+    const p = r.pick(P), n = 20 * r.int(1, 10);
+    return { q: `A ${r.pick(items)} costs $${n}. It is ${p}% off. How many dollars do you save?`, a: `$${(p * n) / 100}` };
+  });
+  return [...of, ...toFrac, ...toDec, ...whole, ...sale].slice(0, COUNT);
+}
+
+function orderOfOperationsProblems(): WorksheetProblem[] {
+  const r = rng("grade-6-order-of-operations");
+  const powers = unique(4, () => {
+    const b = r.int(2, 9), e = r.int(2, 4);
+    if (b ** e > 1000) return null;
+    return { q: `Evaluate ${b}${sup(e)}.`, a: String(b ** e) };
+  });
+  const divisorsOfSquare = (s: number) => {
+    const out: number[] = [];
+    for (let c = 2; c <= 20; c++) if ((s * s) % c === 0) out.push(c);
+    return out;
+  };
+  const templates: (() => [string, number] | null)[] = [
+    () => { const a = r.int(1, 20), b = r.int(2, 9), c = r.int(2, 9); return [`${a} + ${b} × ${c}`, a + b * c]; },
+    () => { const a = r.int(1, 9), b = r.int(1, 9), c = r.int(2, 9); return [`(${a} + ${b}) × ${c}`, (a + b) * c]; },
+    () => { const a = r.int(2, 9), b = r.int(2, 9), c = r.int(1, 30); return a * b > c ? [`${a} × ${b} − ${c}`, a * b - c] : null; },
+    () => { const a = r.int(1, 20), b = r.int(2, 9); return [`${a} + ${b}${sup(2)}`, a + b * b]; },
+    () => { const s = r.int(3, 12), a = r.int(1, s - 1), c = r.pick(divisorsOfSquare(s)); return [`(${a} + ${s - a})${sup(2)} ÷ ${c}`, (s * s) / c]; },
+    () => { const a = r.int(2, 6), b = r.int(5, 15), c = r.int(1, 4), d = r.int(1, 20); return b > c ? [`${a} × (${b} − ${c}) + ${d}`, a * (b - c) + d] : null; },
+    () => { const a = r.int(4, 12), b = r.int(2, 6), c = r.int(2, 6); return a * a > b * c ? [`${a}${sup(2)} − ${b} × ${c}`, a * a - b * c] : null; },
+    () => { const b = r.int(2, 9), k = r.int(2, 9), c = r.int(2, 9), d = r.int(2, 9); return [`${b * k} ÷ ${b} + ${c} × ${d}`, k + c * d]; },
+  ];
+  let i = 0;
+  const exprs = unique(16, () => {
+    const t = templates[i++ % templates.length]();
+    if (!t || t[0] === `4 + 2 × 3${sup(2)}`) return null;
+    return { q: `Evaluate: ${t[0]}`, a: String(t[1]) };
+  });
+  return [...powers, ...exprs].slice(0, COUNT);
+}
+
+function oneStepEquationProblems(): WorksheetProblem[] {
+  const r = rng("grade-6-one-step-equations");
+  const vars = ["x", "y", "n", "m"] as const;
+  const templates: (() => WorksheetProblem)[] = [
+    () => { const v = r.pick(vars), s = r.int(1, 50), a = r.int(2, 40); return { q: `Solve: ${v} + ${a} = ${s + a}`, a: `${v} = ${s}` }; },
+    () => { const v = r.pick(vars), s = r.int(1, 50), a = r.int(2, 40); return { q: `Solve: ${v} − ${a} = ${s}`, a: `${v} = ${s + a}` }; },
+    () => { const v = r.pick(vars), s = r.int(2, 12), a = r.int(2, 12); return { q: `Solve: ${a}${v} = ${a * s}`, a: `${v} = ${s}` }; },
+    () => { const v = r.pick(vars), b = r.int(2, 12), a = r.int(2, 9); return { q: `Solve: ${v} ÷ ${a} = ${b}`, a: `${v} = ${a * b}` }; },
+  ];
+  let i = 0;
+  return unique(COUNT, () => {
+    const p = templates[i++ % templates.length]();
+    return p.q === "Solve: x + 9 = 23" ? null : p;
+  });
+}
+
+function integerProblems(): WorksheetProblem[] {
+  const r = rng("grade-6-integers");
+  const nonzero = (lo: number, hi: number) => { let n = 0; while (n === 0) n = r.int(lo, hi); return n; };
+  const abs = unique(5, () => {
+    const n = nonzero(-30, 30);
+    return { q: `What is |${signed(n)}|?`, a: String(Math.abs(n)) };
+  });
+  const opposite = unique(3, () => {
+    const n = nonzero(-25, 25);
+    return { q: `What is the opposite of ${signed(n)}?`, a: signed(-n) };
+  });
+  const greater = unique(6, () => {
+    const a = r.int(-20, 20), b = r.int(-20, 20);
+    if (a === b || (a >= 0 && b >= 0)) return null;
+    return { q: `Which is greater: ${signed(a)} or ${signed(b)}?`, a: signed(Math.max(a, b)) };
+  });
+  const colder = unique(2, () => {
+    const a = r.int(-15, 5), b = r.int(-15, 5);
+    if (a === b) return null;
+    return { q: `Which temperature is colder: ${signed(a)}°F or ${signed(b)}°F?`, a: `${signed(Math.min(a, b))}°F` };
+  });
+  const order = unique(4, () => {
+    const xs = [r.int(-15, 15), r.int(-15, 15), r.int(-15, 15), r.int(-15, 15)];
+    const sorted = [...xs].sort((x, y) => x - y);
+    if (new Set(xs).size < 4 || xs.every((x, j) => x === sorted[j]) || xs.every((x) => x >= 0)) return null;
+    return { q: `Put in order from least to greatest: ${xs.map(signed).join(", ")}`, a: sorted.map(signed).join(", ") };
+  });
+  return [...abs, ...opposite, ...greater, ...colder, ...order].slice(0, COUNT);
+}
+
+function divisionProblems(): WorksheetProblem[] {
+  const r = rng("grade-3-division");
+  const facts = unique(15, () => {
+    const a = r.int(2, 10), b = r.int(2, 10);
+    return { q: `${a * b} ÷ ${a} = ?`, a: String(b) };
+  });
+  const items = [["cookies", "friends", "friend"], ["stickers", "kids", "kid"], ["marbles", "bags", "bag"], ["crayons", "boxes", "box"], ["apples", "baskets", "basket"]] as const;
+  const words = unique(5, () => {
+    const [thing, groups, one] = r.pick(items);
+    const a = r.int(2, 9), b = r.int(2, 10);
+    return { q: `${a * b} ${thing} are shared equally among ${a} ${groups}. How many ${thing} does each ${one} get?`, a: `${b} ${thing}` };
+  });
+  return [...facts, ...words].slice(0, COUNT);
+}
+
+function areaPerimeterProblems(): WorksheetProblem[] {
+  const r = rng("grade-3-area-perimeter");
+  const area = unique(7, () => {
+    const l = r.int(3, 12), w = r.int(2, 9);
+    if (l <= w) return null;
+    return { q: `A rectangle is ${l} units long and ${w} units wide. What is its area?`, a: `${l * w} square units` };
+  });
+  const perimeter = unique(7, () => {
+    const l = r.int(3, 15), w = r.int(2, 10);
+    if (l <= w) return null;
+    return { q: `A rectangle is ${l} units long and ${w} units wide. What is its perimeter?`, a: `${2 * (l + w)} units` };
+  });
+  const missing = unique(3, () => {
+    const l = r.int(3, 10), w = r.int(2, 9);
+    if (l <= w) return null;
+    return { q: `A rectangle has an area of ${l * w} square units. It is ${l} units long. How wide is it?`, a: `${w} units` };
+  });
+  let i = 0;
+  const squares = unique(3, () => {
+    const s = r.int(2, 10);
+    return i++ % 2 === 0
+      ? { q: `A square has sides ${s} units long. What is its perimeter?`, a: `${4 * s} units` }
+      : { q: `A square has sides ${s} units long. What is its area?`, a: `${s * s} square units` };
+  });
+  return [...area, ...perimeter, ...missing, ...squares].slice(0, COUNT);
+}
+
+/** Round half up (to the nearest ten or hundred), the way grade 3 teaches it. */
+export const roundTo = (n: number, place: number) => Math.floor(n / place + 0.5) * place;
+
+function roundingProblems(): WorksheetProblem[] {
+  const r = rng("grade-3-rounding");
+  const tens = unique(8, () => {
+    const n = r.int(11, 999);
+    if (n % 10 === 0 || n === 347) return null; // 347 is the worked example
+    return { q: `Round ${n} to the nearest ten.`, a: String(roundTo(n, 10)) };
+  });
+  const hundreds = unique(8, () => {
+    const n = r.int(101, 999);
+    if (n % 100 === 0 || n === 347) return null;
+    return { q: `Round ${n} to the nearest hundred.`, a: String(roundTo(n, 100)) };
+  });
+  const places = ["a school", "a movie theater", "a stadium section", "a library"] as const;
+  let i = 0;
+  const words = unique(4, () => {
+    const n = r.int(120, 980);
+    if (n % 10 === 0) return null;
+    const [unit, place] = i++ % 2 === 0 ? ["ten", 10] as const : ["hundred", 100] as const;
+    return { q: `There are ${n} people at ${r.pick(places)}. Round that number to the nearest ${unit}.`, a: String(roundTo(n, place)) };
+  });
+  return [...tens, ...hundreds, ...words].slice(0, COUNT);
+}
+
+function addSubtractProblems(): WorksheetProblem[] {
+  const r = rng("grade-3-addition-subtraction");
+  const add = unique(8, () => {
+    const a = r.int(100, 799), b = r.int(100, 899);
+    if (a + b > 1000) return null;
+    return { q: `${a} + ${b} = ?`, a: String(a + b) };
+  });
+  const sub = unique(8, () => {
+    const a = r.int(200, 999), b = r.int(100, 899);
+    if (b >= a || (a === 503 && b === 268)) return null; // the worked example
+    return { q: `${a} − ${b} = ?`, a: String(a - b) };
+  });
+  let i = 0;
+  const words = unique(4, () => {
+    const a = r.int(150, 800), b = r.int(100, 400);
+    if (i++ % 2 === 0) {
+      return a + b > 1000 ? null : { q: `A library has ${a} books. It gets ${b} more. How many books does it have now?`, a: `${a + b} books` };
+    }
+    return b >= a ? null : { q: `There were ${a} people at a game. ${b} went home early. How many stayed?`, a: `${a - b} people` };
+  });
+  return [...add, ...sub, ...words].slice(0, COUNT);
+}
+
 // -- The worksheets ------------------------------------------------------------
 
-export const WORKSHEETS: Worksheet[] = [
+const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "gcf",
+    group: "factors",
     title: "GCF Worksheet with Answers (Free, Printable) | BasicsTutor",
     h1: "Greatest Common Factor (GCF) Worksheet",
     description: "Free printable GCF worksheet: 20 greatest common factor problems with an answer key, a worked example and a simple method. Grades 5-7.",
@@ -285,6 +580,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "lcm",
+    group: "factors",
     title: "LCM Worksheet with Answers (Free, Printable) | BasicsTutor",
     h1: "Least Common Multiple (LCM) Worksheet",
     description: "Free printable LCM worksheet: 20 least common multiple problems, including word problems, with an answer key and a worked example. Grades 5-7.",
@@ -301,6 +597,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "prime-factorization",
+    group: "factors",
     title: "Prime Factorization Worksheet with Answers | BasicsTutor",
     h1: "Prime Factorization Worksheet",
     description: "Free printable prime factorization worksheet: write 20 numbers as products of primes, with exponents, a factor-tree method and an answer key.",
@@ -317,6 +614,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "grade-6-ratios",
+    group: "grade-6",
     title: "Grade 6 Ratios Worksheet with Answers | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Ratios and Unit Rates",
     description: "Free printable grade 6 math worksheet on ratios: simplest form, equivalent ratios, unit rates and word problems. 20 problems with an answer key.",
@@ -333,6 +631,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "grade-6-fractions-decimals",
+    group: "grade-6",
     title: "Grade 6 Fractions and Decimals Worksheet | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Fractions and Decimals",
     description: "Free printable grade 6 math worksheet: convert fractions and decimals, add, multiply and divide fractions. 20 problems with an answer key.",
@@ -349,6 +648,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "grade-3-multiplication",
+    group: "grade-3",
     title: "Grade 3 Multiplication Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Multiplication",
     description: "Free printable grade 3 multiplication worksheet: times-table facts to 10 × 10 plus word problems about equal groups. 20 problems with an answer key.",
@@ -365,6 +665,7 @@ export const WORKSHEETS: Worksheet[] = [
   },
   {
     slug: "grade-3-fractions",
+    group: "grade-3",
     title: "Grade 3 Fractions Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Fractions",
     description: "Free printable grade 3 fractions worksheet: name fractions, compare fractions and find how many parts make a whole. 20 problems with an answer key.",
@@ -379,13 +680,222 @@ export const WORKSHEETS: Worksheet[] = [
     lessons: [],
     problems: grade3FractionProblems(),
   },
+  {
+    slug: "gcf-word-problems",
+    group: "factors",
+    title: "GCF Word Problems Worksheet with Answers | BasicsTutor",
+    h1: "GCF Word Problems Worksheet",
+    description: "Free printable GCF word problems worksheet: 20 real-life greatest common factor problems (kits, bouquets, ribbons, tiles) with an answer key PDF.",
+    grade: "Grades 5-7",
+    shortAnswer: "A GCF word problem asks for the biggest equal group you can make from two amounts with nothing left over. Words like \"greatest number of identical groups\", \"longest equal pieces\" or \"largest square tile\" tell you to find the greatest common factor.",
+    steps: [
+      "Find the two amounts that must be split evenly.",
+      "Find their GCF: the biggest number that divides both with nothing left over.",
+      "Answer in the words of the question. If it asks what goes in each group, divide each amount by the GCF.",
+    ],
+    example: {
+      q: "A baker has 24 muffins and 36 cookies. What is the greatest number of identical boxes the baker can fill using every treat?",
+      work: ["24 = 2 × 2 × 2 × 3", "36 = 2 × 2 × 3 × 3", "GCF = 2 × 2 × 3 = 12", "Each box: 24 ÷ 12 = 2 muffins and 36 ÷ 12 = 3 cookies"],
+      a: "12 boxes (2 muffins and 3 cookies in each)",
+    },
+    lessons: [PRIMES_LESSON],
+    problems: gcfWordProblems(),
+  },
+  {
+    slug: "gcf-and-lcm",
+    group: "factors",
+    title: "GCF and LCM Worksheet with Answers (PDF) | BasicsTutor",
+    h1: "GCF and LCM Worksheet",
+    description: "Free printable GCF and LCM worksheet: find both for 14 number pairs, then decide GCF or LCM in 6 word problems. Answer key included, print or save as PDF.",
+    grade: "Grades 5-7",
+    shortAnswer: "The GCF is the biggest number that divides two numbers; the LCM is the smallest number both divide into. Use the GCF to split things into equal groups, and the LCM to find when repeating things line up again.",
+    steps: [
+      "Write each number as a product of primes.",
+      "GCF: multiply the primes they share. LCM: multiply every prime, each as many times as it appears in either number.",
+      "Check: GCF × LCM always equals the two numbers multiplied together.",
+    ],
+    example: {
+      q: "Find the GCF and LCM of 12 and 18.",
+      work: ["12 = 2 × 2 × 3", "18 = 2 × 3 × 3", "GCF = 2 × 3 = 6", "LCM = 2 × 2 × 3 × 3 = 36", "Check: 6 × 36 = 216 = 12 × 18"],
+      a: "GCF = 6, LCM = 36",
+    },
+    lessons: [PRIMES_LESSON],
+    problems: gcfAndLcmProblems(),
+  },
+  {
+    slug: "gcf-distributive-property",
+    group: "factors",
+    title: "GCF and Distributive Property Worksheet | BasicsTutor",
+    h1: "Grade 6 Worksheet: GCF and the Distributive Property",
+    description: "Free printable grade 6 worksheet: use the GCF to rewrite sums like 36 + 8 as 4(9 + 2), and factor expressions like 12x + 18. 20 problems, answer key.",
+    grade: "Grade 6",
+    shortAnswer: "The distributive property says 4(9 + 2) = 4 × 9 + 4 × 2. Run it backwards with the GCF to rewrite a sum as a product: 36 + 8 = 4(9 + 2), because 4 is the biggest number that divides both 36 and 8.",
+    steps: [
+      "Find the GCF of the two numbers (for 12x + 18, use 12 and 18).",
+      "Divide each part by the GCF.",
+      "Write the GCF outside the parentheses and the two results inside, joined by +. Nothing inside should share a factor any more.",
+    ],
+    example: {
+      q: "Use the GCF to rewrite 36 + 8 as a product.",
+      work: ["GCF of 36 and 8 is 4", "36 ÷ 4 = 9 and 8 ÷ 4 = 2", "Check: 4 × 9 + 4 × 2 = 36 + 8"],
+      a: "4(9 + 2)",
+    },
+    lessons: [PRIMES_LESSON],
+    problems: gcfDistributiveProblems(),
+  },
+  {
+    slug: "grade-6-percents",
+    group: "grade-6",
+    title: "Grade 6 Percents Worksheet with Answers | BasicsTutor",
+    h1: "Grade 6 Math Worksheet: Percents",
+    description: "Free printable grade 6 percent worksheet: percent of a number, percents as fractions and decimals, finding the whole and sale discounts. Answer key PDF.",
+    grade: "Grade 6",
+    shortAnswer: "Percent means \"out of 100\", so 30% is 30/100 = 0.3. To find a percent of a number, multiply the number by the percent written as a decimal: 30% of 80 = 0.3 × 80 = 24.",
+    steps: [
+      "Write the percent as a fraction over 100 or as a decimal (move the decimal point two places left).",
+      "Percent of a number: multiply. 25% of 60 = 0.25 × 60 = 15.",
+      "Finding the whole: if 15 is 25% of a number, divide: 15 ÷ 0.25 = 60.",
+    ],
+    example: { q: "What is 30% of 80?", work: ["30% = 30/100 = 0.3", "0.3 × 80 = 24"], a: "24" },
+    lessons: [],
+    problems: percentProblems(),
+  },
+  {
+    slug: "grade-6-order-of-operations",
+    group: "grade-6",
+    title: "Grade 6 Exponents and Order of Operations | BasicsTutor",
+    h1: "Grade 6 Math Worksheet: Exponents and Order of Operations",
+    description: "Free printable grade 6 worksheet: evaluate exponents and expressions with parentheses, exponents, ×, ÷, + and −. 20 problems with an answer key.",
+    grade: "Grade 6",
+    shortAnswer: "An exponent says how many times to multiply a number by itself: 3² = 3 × 3 = 9. In an expression, work in this order: parentheses, then exponents, then multiply and divide from left to right, then add and subtract from left to right.",
+    steps: [
+      "Work out anything inside parentheses first.",
+      "Then exponents: 2³ = 2 × 2 × 2 = 8.",
+      "Then × and ÷ from left to right, then + and − from left to right.",
+    ],
+    example: { q: "Evaluate: 4 + 2 × 3²", work: ["Exponent first: 3² = 9", "Then multiply: 2 × 9 = 18", "Then add: 4 + 18 = 22"], a: "22" },
+    lessons: [],
+    problems: orderOfOperationsProblems(),
+  },
+  {
+    slug: "grade-6-one-step-equations",
+    group: "grade-6",
+    title: "Grade 6 One-Step Equations Worksheet | BasicsTutor",
+    h1: "Grade 6 Math Worksheet: One-Step Equations",
+    description: "Free printable grade 6 one-step equations worksheet: solve 20 equations using addition, subtraction, multiplication and division. Answer key included.",
+    grade: "Grade 6",
+    shortAnswer: "An equation is a balance: both sides are equal. To solve a one-step equation, undo what was done to the letter by doing the opposite to both sides. Undo + with −, − with +, × with ÷ and ÷ with ×.",
+    steps: [
+      "Look at what is being done to the letter (added, subtracted, multiplied or divided).",
+      "Do the opposite to both sides of the equation.",
+      "Check by putting your answer back in: both sides should match.",
+    ],
+    example: { q: "Solve: x + 9 = 23", work: ["9 is added to x, so subtract 9 from both sides", "x = 23 − 9", "Check: 14 + 9 = 23"], a: "x = 14" },
+    lessons: [],
+    problems: oneStepEquationProblems(),
+  },
+  {
+    slug: "grade-6-integers",
+    group: "grade-6",
+    title: "Grade 6 Integers and Absolute Value Worksheet | BasicsTutor",
+    h1: "Grade 6 Math Worksheet: Integers and Absolute Value",
+    description: "Free printable grade 6 integers worksheet: absolute value, opposites, comparing and ordering negative numbers, temperatures. 20 problems, answer key.",
+    grade: "Grade 6",
+    shortAnswer: "Integers are whole numbers and their negatives: …, −2, −1, 0, 1, 2, …. On a number line, numbers to the right are greater, so −2 is greater than −5. Absolute value is the distance from 0, so |−7| = 7.",
+    steps: [
+      "Picture a number line with 0 in the middle, negatives to the left and positives to the right.",
+      "The number farther right is greater. Any positive is greater than any negative.",
+      "Absolute value is how far a number is from 0, so it is never negative. The opposite of a number is the same distance from 0 on the other side.",
+    ],
+    example: { q: "Which is greater: −8 or −3?", work: ["On a number line, −3 is to the right of −8", "−3 is closer to 0 on the negative side"], a: "−3" },
+    lessons: [],
+    problems: integerProblems(),
+  },
+  {
+    slug: "grade-3-division",
+    group: "grade-3",
+    title: "Grade 3 Division Worksheet with Answers | BasicsTutor",
+    h1: "Grade 3 Math Worksheet: Division",
+    description: "Free printable grade 3 division worksheet: division facts within 100 plus sharing word problems. 20 problems with an answer key, print or save as PDF.",
+    grade: "Grade 3",
+    shortAnswer: "Division splits a number into equal groups. 12 ÷ 3 asks how many are in each group when 12 is shared into 3 equal groups. The answer is 4, because 3 × 4 = 12.",
+    steps: [
+      "Read 12 ÷ 3 as \"12 shared into 3 equal groups\".",
+      "Think of the times table: what times 3 makes 12? That number is the answer.",
+      "Check by multiplying back: answer × the number you divided by = the starting number.",
+    ],
+    example: { q: "24 stickers are shared equally among 6 kids. How many stickers does each kid get?", work: ["24 ÷ 6 = ?", "6 × 4 = 24"], a: "4 stickers" },
+    lessons: [],
+    problems: divisionProblems(),
+  },
+  {
+    slug: "grade-3-area-perimeter",
+    group: "grade-3",
+    title: "Grade 3 Area and Perimeter Worksheet | BasicsTutor",
+    h1: "Grade 3 Math Worksheet: Area and Perimeter",
+    description: "Free printable grade 3 area and perimeter worksheet: rectangles, squares and missing sides. 20 problems with an answer key, print or save as PDF.",
+    grade: "Grade 3",
+    shortAnswer: "Area is how many unit squares cover a shape; for a rectangle it is length × width. Perimeter is the distance all the way around; for a rectangle it is length + width + length + width.",
+    steps: [
+      "Area: multiply the length by the width. Write the answer in square units.",
+      "Perimeter: add all four sides. A rectangle has two lengths and two widths.",
+      "Missing side: if you know the area and one side, divide the area by that side.",
+    ],
+    example: { q: "A rectangle is 6 units long and 4 units wide. What are its area and perimeter?", work: ["Area = 6 × 4 = 24 square units", "Perimeter = 6 + 4 + 6 + 4 = 20 units"], a: "Area 24 square units, perimeter 20 units" },
+    lessons: [],
+    problems: areaPerimeterProblems(),
+  },
+  {
+    slug: "grade-3-rounding",
+    group: "grade-3",
+    title: "Grade 3 Rounding Worksheet with Answers | BasicsTutor",
+    h1: "Grade 3 Math Worksheet: Rounding to the Nearest 10 and 100",
+    description: "Free printable grade 3 rounding worksheet: round numbers to the nearest ten and the nearest hundred, with word problems. 20 problems, answer key.",
+    grade: "Grade 3",
+    shortAnswer: "Rounding finds the nearest \"friendly\" number. To round to the nearest ten, look at the ones digit: 0 to 4 rounds down, 5 to 9 rounds up. So 347 rounds to 350, and to the nearest hundred it rounds to 300.",
+    steps: [
+      "Find the place you are rounding to (tens or hundreds).",
+      "Look at the digit just to its right.",
+      "If that digit is 5 or more, round up. If it is 4 or less, round down. Change the digits after it to zeros.",
+    ],
+    example: { q: "Round 347 to the nearest ten and to the nearest hundred.", work: ["Nearest ten: the ones digit is 7, so round up to 350", "Nearest hundred: the tens digit is 4, so round down to 300"], a: "350 and 300" },
+    lessons: [],
+    problems: roundingProblems(),
+  },
+  {
+    slug: "grade-3-addition-subtraction",
+    group: "grade-3",
+    title: "Grade 3 Addition and Subtraction to 1,000 | BasicsTutor",
+    h1: "Grade 3 Math Worksheet: Adding and Subtracting to 1,000",
+    description: "Free printable grade 3 worksheet: add and subtract three-digit numbers within 1,000, with regrouping and word problems. 20 problems, answer key.",
+    grade: "Grade 3",
+    shortAnswer: "To add or subtract big numbers, line them up by place value and work from the ones to the hundreds. When a column is 10 or more, carry 1 to the next place. When you can't take away, borrow 1 from the next place.",
+    steps: [
+      "Line the numbers up: ones under ones, tens under tens, hundreds under hundreds.",
+      "Start with the ones column and move left.",
+      "Adding: if a column makes 10 or more, carry the 1. Subtracting: if the top digit is smaller, borrow 1 from the next place (it becomes 10 more).",
+    ],
+    example: { q: "503 − 268 = ?", work: ["Ones: 3 is less than 8, and the tens is 0, so borrow from the hundreds: 503 = 4 hundreds, 9 tens, 13 ones", "13 − 8 = 5, 9 − 6 = 3, 4 − 2 = 2"], a: "235" },
+    lessons: [],
+    problems: addSubtractProblems(),
+  },
 ];
+
+const groupOrder = (w: Worksheet) => WORKSHEET_GROUPS.findIndex((g) => g.id === w.group);
+/** Every worksheet, grouped by hub section (stable within a section). */
+export const WORKSHEETS: Worksheet[] = ALL_WORKSHEETS.sort((a, b) => groupOrder(a) - groupOrder(b));
+
+/** Worksheets to link from one page: its own section first, then the rest. */
+export function relatedWorksheets(w: Worksheet): Worksheet[] {
+  const others = WORKSHEETS.filter((o) => o.slug !== w.slug);
+  return [...others.filter((o) => o.group === w.group), ...others.filter((o) => o.group !== w.group)];
+}
 
 export const WORKSHEET_BY_SLUG: Record<string, Worksheet> = Object.fromEntries(WORKSHEETS.map((w) => [w.slug, w]));
 
 export const WORKSHEETS_HUB = {
-  title: "Free Math Worksheets with Answers (Printable) | BasicsTutor",
+  title: "Free Math Worksheets with Answer Keys (PDF) | BasicsTutor",
   h1: "Free printable math worksheets",
-  description: "Free printable math worksheets with answer keys: GCF, LCM, prime factorization, grade 6 ratios and fractions, grade 3 multiplication and fractions.",
-  intro: "Each worksheet has a short explanation, a worked example, 20 problems and an answer key on its own page. Print it or save it as a PDF. Stuck on a problem? Homework help walks you through it one step at a time.",
+  description: "Free printable math worksheets with answer keys, ready to print or save as PDF: grade 3 and grade 6 math, GCF and LCM, prime factorization, word problems.",
+  intro: "Each worksheet has a short explanation, a worked example, 20 problems and an answer key on its own page. Print it or save it as a PDF, with or without the answer key. Stuck on a problem? Homework help walks you through it one step at a time.",
 };

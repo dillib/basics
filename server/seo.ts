@@ -8,7 +8,7 @@ import { adviceKind, ADVICE_NOTE } from "@shared/advice";
 import { faqCategories } from "../client/src/data/helpFaqs";
 import { HOME_FAQ } from "../client/src/data/homeFaq";
 import { PRODUCT_AREAS, PRODUCT_FAQ } from "../client/src/data/productFaq";
-import { WORKSHEETS, WORKSHEETS_HUB, type Worksheet } from "@shared/worksheets";
+import { WORKSHEETS, WORKSHEETS_HUB, WORKSHEET_GROUPS, relatedWorksheets, type Worksheet } from "@shared/worksheets";
 import { FOUNDER, HOW_LESSONS_ARE_MADE, LIMITS } from "../client/src/data/aboutContent";
 
 export { lessonTitleTag };
@@ -530,12 +530,14 @@ export function buildWorksheetMeta(w: Worksheet, baseUrl: string): PageMeta {
 }
 
 export function renderWorksheetsHubSnapshot(): string {
-  const items = WORKSHEETS.map((w) => `<li><a href="/worksheets/${w.slug}">${escapeHtml(w.h1)}</a> (${escapeHtml(w.grade)}): ${escapeHtml(w.description)}</li>`).join("");
+  const item = (w: Worksheet) => `<li><a href="/worksheets/${w.slug}">${escapeHtml(w.h1)}</a> (${escapeHtml(w.grade)}): ${escapeHtml(w.description)}</li>`;
+  const sections = WORKSHEET_GROUPS.map((g) => `<section class="mb-8"><h2 class="text-xl font-semibold mb-2">${escapeHtml(g.h2)}</h2><p class="mb-3">${escapeHtml(g.intro)}</p>
+    <ul class="list-disc pl-5 space-y-2">${WORKSHEETS.filter((w) => w.group === g.id).map(item).join("")}</ul></section>`).join("\n    ");
   return `<main class="container mx-auto px-6 py-12">
     <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <span>Worksheets</span></nav>
     <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(WORKSHEETS_HUB.h1)}</h1>
     <p class="text-lg text-muted-foreground mb-8">${escapeHtml(WORKSHEETS_HUB.intro)}</p>
-    <ul class="list-disc pl-5 space-y-2 mb-10">${items}</ul>
+    ${sections}
     <p class="mb-8"><a href="/homework">Get step-by-step help with any problem</a> · <a href="/topics/math-and-statistics">Math lessons</a></p>
   </main>`;
 }
@@ -546,11 +548,11 @@ export function renderWorksheetSnapshot(w: Worksheet): string {
   const problems = w.problems.map((p) => `<li>${escapeHtml(p.q)}</li>`).join("");
   const answers = w.problems.map((p) => `<li>${escapeHtml(p.a)}</li>`).join("");
   const lessons = w.lessons.map((l) => `<a href="/topic/${encodeURIComponent(l.slug)}">${escapeHtml(l.title)}</a>`);
-  const others = WORKSHEETS.filter((o) => o.slug !== w.slug).map((o) => `<li><a href="/worksheets/${o.slug}">${escapeHtml(o.h1)}</a></li>`).join("");
+  const others = relatedWorksheets(w).map((o) => `<li><a href="/worksheets/${o.slug}">${escapeHtml(o.h1)}</a></li>`).join("");
   return `<main class="container mx-auto px-6 py-12">
     <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/worksheets">Worksheets</a> › <span>${escapeHtml(w.h1)}</span></nav>
     <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(w.h1)}</h1>
-    <p class="text-sm text-muted-foreground mb-4">${escapeHtml(w.grade)} · 20 problems · answer key included · free to print</p>
+    <p class="text-sm text-muted-foreground mb-4">${escapeHtml(w.grade)} · 20 problems · answer key included · free to print or save as PDF</p>
     <section class="mb-6"><h2 class="text-lg font-semibold mb-1">The short answer</h2><p>${escapeHtml(w.shortAnswer)}</p></section>
     <section class="mb-6"><h2 class="text-lg font-semibold mb-1">How to do it</h2><ol class="list-decimal pl-5">${steps}</ol></section>
     <section class="mb-8"><h2 class="text-lg font-semibold mb-1">Worked example</h2><p>${escapeHtml(w.example.q)}</p><ul class="list-disc pl-5">${work}</ul><p><strong>Answer: ${escapeHtml(w.example.a)}</strong></p></section>
@@ -937,7 +939,7 @@ ${sections}
 
 ## Math worksheets
 
-${WORKSHEETS.map((w) => `- [${w.h1}](${baseUrl}/worksheets/${w.slug}): ${w.description}`).join("\n")}
+${WORKSHEET_GROUPS.map((g) => `### ${g.h2}\n\n${WORKSHEETS.filter((w) => w.group === g.id).map((w) => `- [${w.h1}](${baseUrl}/worksheets/${w.slug}): ${w.description}`).join("\n")}`).join("\n\n")}
 `;
 }
 
