@@ -43,7 +43,7 @@ import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
-import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt, lessonToMarkdown } from "./seo";
+import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt } from "./seo";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
@@ -300,7 +300,8 @@ export async function registerRoutes(
   // -- SEO: robots + sitemap --
 
   app.get('/robots.txt', (req, res) => {
-    res.type('text/plain').set('Cache-Control', 'public, max-age=3600, s-maxage=3600').send(buildRobotsTxt(publicBaseUrl(req)));
+    const base = publicBaseUrl(req);
+    res.type('text/plain').send(buildRobotsTxt(base));
   });
 
   // IndexNow key file: search engines fetch it to verify our pings (server/indexnow.ts).
@@ -313,51 +314,38 @@ export async function registerRoutes(
   app.get('/llms.txt', async (req, res) => {
     try {
       const topics = await storage.getPublicTopics();
-      res.type('text/plain; charset=utf-8')
-        .set('Cache-Control', 'public, max-age=600, s-maxage=3600')
-        .send(buildLlmsTxt(publicBaseUrl(req), topics));
+      res.type('text/plain; charset=utf-8').send(buildLlmsTxt(publicBaseUrl(req), topics));
     } catch (error) {
       console.error('[llms.txt] Error:', error);
       res.status(500).send('Failed to build llms.txt');
     }
   });
 
-  // Every public lesson's markdown in one file (llmstxt.org "full" variant).
-  // ~200 lessons, so build it at most once an hour per instance.
-  let llmsFull: { at: number; base: string; body: string } | null = null;
+  // llms-full.txt: every public lesson in full. Built at most once an hour
+  // (one principles query per lesson), then served from memory.
+  let llmsFull: { at: number; base: string; text: string } | null = null;
+  let llmsFullBuilding: Promise<string> | null = null;
   app.get('/llms-full.txt', async (req, res) => {
     try {
       const base = publicBaseUrl(req);
       if (!llmsFull || llmsFull.base !== base || Date.now() - llmsFull.at > 60 * 60_000) {
-        const topics = await storage.getPublicTopics();
-        const lessons = await Promise.all(topics.map(async (topic) => ({ topic, principles: await storage.getPrinciplesByTopic(topic.id) })));
-        llmsFull = { at: Date.now(), base, body: buildLlmsFullTxt(base, lessons) };
+        llmsFullBuilding ??= (async () => {
+          const topics = await storage.getPublicTopics();
+          const lessons = [];
+          for (const t of topics) {
+            const full = await storage.getTopicBySlug(t.slug);
+            if (!full || full.redirectTo || isBlocked(full)) continue;
+            lessons.push({ topic: full, principles: await storage.getPrinciplesByTopic(full.id) });
+          }
+          return buildLlmsFullTxt(base, lessons);
+        })().finally(() => { llmsFullBuilding = null; });
+        llmsFull = { at: Date.now(), base, text: await llmsFullBuilding };
       }
-      res.type('text/plain; charset=utf-8')
-        .set('Cache-Control', 'public, max-age=600, s-maxage=3600')
-        .send(llmsFull.body);
+      res.set('Cache-Control', 'public, max-age=3600');
+      res.type('text/markdown; charset=utf-8').send(llmsFull.text);
     } catch (error) {
       console.error('[llms-full.txt] Error:', error);
       res.status(500).send('Failed to build llms-full.txt');
-    }
-  });
-
-  // A lesson as plain markdown (/topic/<slug>.md), for AI assistants. The
-  // HTML page stays canonical (Link header), and .md URLs stay out of the sitemap.
-  app.get(/^\/topic\/([^/]+)\.md$/, async (req, res) => {
-    try {
-      const base = publicBaseUrl(req);
-      const topic = await storage.getTopicBySlug(decodeURIComponent(req.params[0]));
-      if (topic?.redirectTo) return res.redirect(301, `/topic/${encodeURIComponent(topic.redirectTo)}.md`);
-      if (!topic || !topic.isPublic) return res.status(404).type('text/plain').send('Lesson not found');
-      const principles = await storage.getPrinciplesByTopic(topic.id);
-      res.type('text/markdown; charset=utf-8')
-        .set('Link', `<${base}/topic/${topic.slug}>; rel="canonical"`)
-        .set('Cache-Control', 'public, max-age=0, s-maxage=3600')
-        .send(lessonToMarkdown(topic, principles, base));
-    } catch (error) {
-      console.error('[lesson.md] Error:', error);
-      res.status(500).type('text/plain').send('Failed to build lesson markdown');
     }
   });
 

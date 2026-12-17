@@ -6,8 +6,8 @@ import { isBlocked } from "./moderation";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
-  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
-  buildHomeJsonLd, filterLessons, type LessonLink,
+  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown, pickFeatured,
+  type LessonLink,
 } from "./seo";
 
 // The library/home snapshots list every public lesson; cache the list briefly
@@ -17,13 +17,13 @@ async function publicLessons() {
   if (lessonCache && Date.now() - lessonCache.at < 5 * 60_000) return lessonCache;
   // Featured = the hand-picked sample lessons the React home page shows
   // (FeaturedTopics -> /api/sample-topics), so crawlers and people see the
-  // same list. Trending fills in only if there are no samples.
+  // same list. Trending (from the refresh job) only fills in when there are
+  // no samples, so a stale trending batch can't headline the crawler page.
   const [all, samples, trending] = await Promise.all([storage.getPublicTopics(), storage.getSampleTopics(), storage.getTrendingTopics()]);
   const link = (t: { title: string; slug: string; category: string | null; description: string | null }): LessonLink =>
     ({ title: t.title, slug: t.slug, category: t.category, description: t.description });
   const lessons = all.map(link);
-  const picks = samples.filter((t) => t.isPublic);
-  const featured = (picks.length ? picks : trending).map(link).slice(0, 12);
+  const featured = pickFeatured(samples, trending).map(link);
   lessonCache = { at: Date.now(), lessons, featured };
   return lessonCache;
 }
@@ -64,6 +64,24 @@ export function serveStatic(app: Express) {
     const pathname = req.originalUrl.split("?")[0].replace(/\/+$/, "") || "/";
     const base = publicBaseUrl(req);
     try {
+      // Markdown version of a lesson for AI assistants and agents, at its own
+      // URL. Not content negotiation on the lesson URL: Cloudflare ignores
+      // Vary, so a cached Markdown reply could be served to browsers.
+      const mdMatch = pathname.match(/^\/topic\/([^/]+)\.md$/);
+      if (mdMatch) {
+        const slug = decodeURIComponent(mdMatch[1]);
+        const topic = await storage.getTopicBySlug(slug);
+        if (topic?.redirectTo) return res.redirect(301, `/topic/${encodeURIComponent(topic.redirectTo)}.md`);
+        if (!topic || !topic.isPublic || isBlocked(topic)) return res.status(404).type("text/plain").send("Lesson not found\n");
+        const [principles, faq] = await Promise.all([
+          storage.getPrinciplesByTopic(topic.id),
+          import("./lesson-qa").then((m) => m.getFaq(topic.id)).catch(() => []),
+        ]);
+        cacheable(res);
+        res.set("Link", `<${base}/topic/${encodeURIComponent(topic.slug)}>; rel="canonical"`);
+        return res.status(200).type("text/markdown; charset=utf-8").send(renderLessonMarkdown(topic, principles, faq, base));
+      }
+
       const match = pathname.match(/^\/topic\/([^/]+)$/);
       if (match) {
         const slug = decodeURIComponent(match[1]);
@@ -81,11 +99,11 @@ export function serveStatic(app: Express) {
             import("./lesson-qa").then((m) => m.getFaq(topic.id)).catch(() => []),
           ]);
           // Held (unlisted) lessons stay reachable by link but out of search.
-          const meta = {
-            ...buildTopicMeta(topic, base, principles, faq),
-            ...(topic.isPublic ? { alternates: [{ type: "text/markdown", href: `${base}/topic/${topic.slug}.md` }] } : { robots: "noindex" }),
-          };
-          if (topic.isPublic) cacheable(res);
+          const meta = { ...buildTopicMeta(topic, base, principles, faq), ...(topic.isPublic ? {} : { robots: "noindex" }) };
+          if (topic.isPublic) {
+            cacheable(res);
+            res.set("Link", `<${base}/topic/${encodeURIComponent(topic.slug)}.md>; rel="alternate"; type="text/markdown"`);
+          }
           return html(res, 200, injectContent(injectMeta(indexHtml, meta), renderContentSnapshot(topic, principles, related, faq)));
         }
         // /topic/:slug shape but no such topic -- a real 404, not a 200 with
@@ -96,21 +114,9 @@ export function serveStatic(app: Express) {
 
       const pageMeta = buildPageMeta(pathname, base);
       if (pageMeta) {
-        // /topics?q=...: a search result page. Show the matching lessons, but
-        // keep it out of the index (canonical stays /topics) so endless query
-        // URLs never compete with the real library page.
-        const q = pathname === "/topics" && typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
-        if (q) pageMeta.robots = "noindex, follow";
-        if (pathname === "/") {
-          const { featured } = await publicLessons();
-          pageMeta.jsonLd = buildHomeJsonLd(base, featured);
-        }
         let body = injectMeta(indexHtml, pageMeta);
-        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot(filterLessons((await publicLessons()).lessons, q)));
-        if (pathname === "/") {
-          const { featured, lessons } = await publicLessons();
-          body = injectContent(body, renderHomeSnapshot(featured, lessons));
-        }
+        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
+        if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured, (await publicLessons()).lessons));
         const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) body = injectContent(body, staticSnapshot());
         cacheable(res);
