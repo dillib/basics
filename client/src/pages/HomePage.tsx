@@ -6,6 +6,7 @@ import TrendingTopics from "@/components/TrendingTopics";
 import FeaturedTopics from "@/components/FeaturedTopics";
 import FounderNote from "@/components/FounderNote";
 import MerchTeaser from "@/components/MerchTeaser";
+import HomeFaq from "@/components/HomeFaq";
 import PricingSection from "@/components/PricingSection";
 import WaitlistSection from "@/components/WaitlistSection";
 import CTASection from "@/components/CTASection";
@@ -163,6 +164,7 @@ export default function HomePage() {
       ) : (
         <WaitlistSection source="homepage" />
       )}
+      <HomeFaq />
       <CTASection />
       <Footer />
 

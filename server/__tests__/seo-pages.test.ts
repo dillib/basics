@@ -80,6 +80,20 @@ describe('crawlable snapshots', () => {
     expect(html).toContain('href="/topics"');
     expect(html).toContain('href="/topic/how-dna-works"');
   });
+  it('home explains the four tools, links them, and carries the FAQ', () => {
+    const html = renderHomeSnapshot(lessons.slice(0, 2), lessons);
+    for (const href of ['/homework', '/test-prep', '/tutor', '/why']) expect(html).toContain(`href="${href}"`);
+    expect(html).toContain('Browse by field');
+    expect(html).toContain('Does the homework helper just give the answer?');
+    const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+    expect(words).toBeGreaterThan(400);
+  });
+  it('home page meta carries FAQPage markup matching the visible FAQ', () => {
+    const meta = buildPageMeta('/', 'https://www.basicstutor.com')!;
+    const ld = meta.jsonLd as { '@type': string; mainEntity: { name: string }[] };
+    expect(ld['@type']).toBe('FAQPage');
+    expect(ld.mainEntity.map((q) => q.name)).toContain('Is BasicsTutor free?');
+  });
   it('lesson snapshot carries breadcrumbs and related links', () => {
     const topic = { id: 't', title: 'How Tides Work', slug: 'how-tides-work', category: 'Earth Science', description: 'd', validationData: null, practicalSteps: null } as unknown as Topic;
     const html = renderContentSnapshot(topic, [], lessons.slice(1, 2));

@@ -6,7 +6,7 @@ import { isBlocked } from "./moderation";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
-  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
+  renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown,
   type LessonLink,
 } from "./seo";
 
@@ -61,6 +61,24 @@ export function serveStatic(app: Express) {
     const pathname = req.originalUrl.split("?")[0].replace(/\/+$/, "") || "/";
     const base = publicBaseUrl(req);
     try {
+      // Markdown version of a lesson for AI assistants and agents, at its own
+      // URL. Not content negotiation on the lesson URL: Cloudflare ignores
+      // Vary, so a cached Markdown reply could be served to browsers.
+      const mdMatch = pathname.match(/^\/topic\/([^/]+)\.md$/);
+      if (mdMatch) {
+        const slug = decodeURIComponent(mdMatch[1]);
+        const topic = await storage.getTopicBySlug(slug);
+        if (topic?.redirectTo) return res.redirect(301, `/topic/${encodeURIComponent(topic.redirectTo)}.md`);
+        if (!topic || !topic.isPublic || isBlocked(topic)) return res.status(404).type("text/plain").send("Lesson not found\n");
+        const [principles, faq] = await Promise.all([
+          storage.getPrinciplesByTopic(topic.id),
+          import("./lesson-qa").then((m) => m.getFaq(topic.id)).catch(() => []),
+        ]);
+        cacheable(res);
+        res.set("Link", `<${base}/topic/${encodeURIComponent(topic.slug)}>; rel="canonical"`);
+        return res.status(200).type("text/markdown; charset=utf-8").send(renderLessonMarkdown(topic, principles, faq, base));
+      }
+
       const match = pathname.match(/^\/topic\/([^/]+)$/);
       if (match) {
         const slug = decodeURIComponent(match[1]);
@@ -79,7 +97,10 @@ export function serveStatic(app: Express) {
           ]);
           // Held (unlisted) lessons stay reachable by link but out of search.
           const meta = { ...buildTopicMeta(topic, base, principles, faq), ...(topic.isPublic ? {} : { robots: "noindex" }) };
-          if (topic.isPublic) cacheable(res);
+          if (topic.isPublic) {
+            cacheable(res);
+            res.set("Link", `<${base}/topic/${encodeURIComponent(topic.slug)}.md>; rel="alternate"; type="text/markdown"`);
+          }
           return html(res, 200, injectContent(injectMeta(indexHtml, meta), renderContentSnapshot(topic, principles, related, faq)));
         }
         // /topic/:slug shape but no such topic -- a real 404, not a 200 with
@@ -92,7 +113,7 @@ export function serveStatic(app: Express) {
       if (pageMeta) {
         let body = injectMeta(indexHtml, pageMeta);
         if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
-        if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured));
+        if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured, (await publicLessons()).lessons));
         const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) body = injectContent(body, staticSnapshot());
         cacheable(res);

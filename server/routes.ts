@@ -43,7 +43,7 @@ import { registerTestPrepRoutes } from "./test-prep/routes";
 import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
-import { publicBaseUrl, buildSitemap, buildLlmsTxt } from "./seo";
+import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt } from "./seo";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
@@ -301,9 +301,7 @@ export async function registerRoutes(
 
   app.get('/robots.txt', (req, res) => {
     const base = publicBaseUrl(req);
-    res.type('text/plain').send(
-      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${base}/sitemap.xml\n`,
-    );
+    res.type('text/plain').send(buildRobotsTxt(base));
   });
 
   // IndexNow key file: search engines fetch it to verify our pings (server/indexnow.ts).
@@ -320,6 +318,34 @@ export async function registerRoutes(
     } catch (error) {
       console.error('[llms.txt] Error:', error);
       res.status(500).send('Failed to build llms.txt');
+    }
+  });
+
+  // llms-full.txt: every public lesson in full. Built at most once an hour
+  // (one principles query per lesson), then served from memory.
+  let llmsFull: { at: number; base: string; text: string } | null = null;
+  let llmsFullBuilding: Promise<string> | null = null;
+  app.get('/llms-full.txt', async (req, res) => {
+    try {
+      const base = publicBaseUrl(req);
+      if (!llmsFull || llmsFull.base !== base || Date.now() - llmsFull.at > 60 * 60_000) {
+        llmsFullBuilding ??= (async () => {
+          const topics = await storage.getPublicTopics();
+          const lessons = [];
+          for (const t of topics) {
+            const full = await storage.getTopicBySlug(t.slug);
+            if (!full || full.redirectTo || isBlocked(full)) continue;
+            lessons.push({ topic: full, principles: await storage.getPrinciplesByTopic(full.id) });
+          }
+          return buildLlmsFullTxt(base, lessons);
+        })().finally(() => { llmsFullBuilding = null; });
+        llmsFull = { at: Date.now(), base, text: await llmsFullBuilding };
+      }
+      res.set('Cache-Control', 'public, max-age=3600');
+      res.type('text/markdown; charset=utf-8').send(llmsFull.text);
+    } catch (error) {
+      console.error('[llms-full.txt] Error:', error);
+      res.status(500).send('Failed to build llms-full.txt');
     }
   });
 
