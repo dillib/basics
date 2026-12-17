@@ -137,6 +137,9 @@ app.use((req, res, next) => {
       // Register graceful shutdown handlers
       registerShutdownHandlers(httpServer);
 
+      // One-time approved lesson fixes (server/content-fixes.ts); no-op once done.
+      import("./content-fixes").then((m) => m.scheduleContentFixes()).catch((err) => console.warn("[ContentFixes] not scheduled:", err?.message));
+
       // Test prep sets expire after 30 days (server/test-prep/store.ts).
       if (process.env.DATABASE_URL) {
         const purge = () => import("./test-prep/store")
