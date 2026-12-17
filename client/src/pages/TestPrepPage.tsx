@@ -1,3 +1,4 @@
+import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ClipboardList } from "lucide-react";
@@ -52,6 +53,8 @@ export default function TestPrepPage() {
             </div>
           ))}
         </section>
+        <ProductFaq path="/test-prep" />
+        <MoreWaysToLearn current="/test-prep" />
       </main>
       <Footer />
     </div>

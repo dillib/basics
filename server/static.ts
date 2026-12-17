@@ -4,11 +4,13 @@ import path from "path";
 import { storage } from "./storage";
 import { isBlocked } from "./moderation";
 import { fieldFromSlug } from "../client/src/lib/categories";
+import { WORKSHEET_BY_SLUG } from "@shared/worksheets";
 import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
   renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath, renderLessonMarkdown, pickFeatured,
   buildFieldMeta, renderFieldSnapshot, lessonsByField, LEGACY_REDIRECTS,
+  renderProductExtras, buildWorksheetsHubMeta, buildWorksheetMeta, renderWorksheetsHubSnapshot, renderWorksheetSnapshot, renderWorksheetMarkdown,
   type LessonLink,
 } from "./seo";
 
@@ -117,6 +119,27 @@ export function serveStatic(app: Express) {
         return html(res, 404, injectMeta(indexHtml, { title: "Lesson not found | BasicsTutor", description: "This lesson doesn't exist.", url: `${base}${pathname}`, robots: "noindex" }));
       }
 
+      // Printable math worksheets (shared/worksheets.ts): hub, pages, Markdown.
+      if (pathname === "/worksheets") {
+        cacheable(res);
+        return html(res, 200, injectContent(injectMeta(indexHtml, buildWorksheetsHubMeta(base)), renderWorksheetsHubSnapshot()));
+      }
+      const wsMatch = pathname.match(/^\/worksheets\/([^/]+?)(\.md)?$/);
+      if (wsMatch) {
+        const w = WORKSHEET_BY_SLUG[decodeURIComponent(wsMatch[1])];
+        if (!w) {
+          if (wsMatch[2]) return res.status(404).type("text/plain").send("Worksheet not found\n");
+          return html(res, 404, injectMeta(indexHtml, { title: "Page not found | BasicsTutor", description: "This page doesn't exist.", url: `${base}${pathname}`, robots: "noindex" }));
+        }
+        cacheable(res);
+        if (wsMatch[2]) {
+          res.set("Link", `<${base}/worksheets/${w.slug}>; rel="canonical"`);
+          return res.status(200).type("text/markdown; charset=utf-8").send(renderWorksheetMarkdown(w, base));
+        }
+        res.set("Link", `<${base}/worksheets/${w.slug}.md>; rel="alternate"; type="text/markdown"`);
+        return html(res, 200, injectContent(injectMeta(indexHtml, buildWorksheetMeta(w, base)), renderWorksheetSnapshot(w)));
+      }
+
       // Field hub: /topics/<field>, every lesson in one canonical field.
       const hubMatch = pathname.match(/^\/topics\/([^/]+)$/);
       if (hubMatch) {
@@ -133,10 +156,13 @@ export function serveStatic(app: Express) {
       const pageMeta = buildPageMeta(pathname, base);
       if (pageMeta) {
         let body = injectMeta(indexHtml, pageMeta);
-        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
+        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons).replace("\n  </main>", `\n${renderProductExtras("/topics")}\n  </main>`));
         if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured, (await publicLessons()).lessons));
         const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
-        if (staticSnapshot) body = injectContent(body, staticSnapshot());
+        if (staticSnapshot) {
+          const extras = ["/homework", "/tutor", "/test-prep"].includes(pathname) ? renderProductExtras(pathname) : "";
+          body = injectContent(body, extras ? staticSnapshot().replace("\n  </main>", `\n${extras}\n  </main>`) : staticSnapshot());
+        }
         cacheable(res);
         return html(res, 200, body);
       }

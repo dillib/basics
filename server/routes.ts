@@ -46,6 +46,7 @@ import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
 import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt, lessonsByField, MIN_HUB_LESSONS } from "./seo";
 import { fieldSlug } from "../client/src/lib/categories";
+import { WORKSHEETS } from "@shared/worksheets";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
 import { canAccessVisuals, getOrCreateScene } from "./visuals";
@@ -362,6 +363,8 @@ export async function registerRoutes(
       // Merged lessons 301 elsewhere: list only the target (Search Console
       // reports redirecting sitemap URLs as "Page with redirect").
       const topics = (await storage.getPublicTopics()).filter((t) => !t.redirectTo);
+      // Printable worksheets (shared/worksheets.ts).
+      entries.push({ loc: `${base}/worksheets` }, ...WORKSHEETS.map((w) => ({ loc: `${base}/worksheets/${w.slug}` })));
       // Field hubs with enough lessons to be worth indexing.
       for (const [field, lessons] of Array.from(lessonsByField(topics))) {
         if (lessons.length >= MIN_HUB_LESSONS) entries.push({ loc: `${base}/topics/${fieldSlug(field)}` });

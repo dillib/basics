@@ -12,6 +12,7 @@ import { Search, Clock, Plus, Loader2, Sparkles, Star, Shield, FileText } from "
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Topic, User } from "@shared/schema";
 import Footer from "@/components/Footer";
+import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import GenerationProgress from "@/components/GenerationProgress";
 import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
@@ -449,6 +450,10 @@ export default function TopicsPage() {
             )}
           </div>
         )}
+        <div className="mx-auto max-w-3xl">
+          <ProductFaq path="/topics" />
+          <MoreWaysToLearn current="/topics" />
+        </div>
       </div>
       <Footer />
     </div>
