@@ -5,6 +5,7 @@ import { invalidateLibrary } from "./intake";
 import { storage } from "./storage";
 import { generateTopicContent, validateTopicContent } from "./ai";
 import { buildTopicSlug, isLevel } from "@shared/levels";
+import type { Topic } from "@shared/schema";
 
 /**
  * Background processor for a topic-generation job.
@@ -143,4 +144,69 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       })
       .catch((e) => console.error(`[Generation] Failed to record job failure for ${jobId}:`, e));
   }
+}
+
+/**
+ * A lesson generated, fact-checked and through the publish gate, not yet
+ * saved. For server-side lessons at a fixed URL (server/content-fixes.ts),
+ * where processGenerationJob's slug-from-title rules don't apply.
+ */
+export interface PreparedLesson {
+  title: string;
+  level: "kid" | "teen" | "adult";
+  content: Awaited<ReturnType<typeof generateTopicContent>>;
+  validationResult: any;
+  confidenceScore: number | null;
+  review: Awaited<ReturnType<typeof reviewLesson>>;
+}
+
+export async function prepareLesson(title: string, level: "kid" | "teen" | "adult"): Promise<PreparedLesson> {
+  const content = await generateTopicContent(title, level, {});
+  let validationResult: any = null;
+  let confidenceScore: number | null = null;
+  try {
+    validationResult = await validateTopicContent(content.title?.trim() || title, content);
+    confidenceScore = validationResult?.overallConfidence ?? null;
+  } catch (err) {
+    console.error(`[Generation] Validation warning for "${title}":`, err);
+  }
+  const review = await reviewLesson({
+    title, level, description: content.description, shortAnswer: content.shortAnswer,
+    principles: content.principles, practicalSteps: content.practicalSteps, confidenceScore, research: content.research,
+  });
+  return { title, level, content, validationResult, confidenceScore, review };
+}
+
+/** Save a prepared lesson at exactly `slug` (refuses if the slug is taken). */
+export async function saveLesson(p: PreparedLesson, slug: string): Promise<Topic> {
+  if (await storage.getTopicBySlug(slug)) throw new Error(`Slug "${slug}" is already taken`);
+  const { content } = p;
+  if (!p.review.publish) console.warn(`[Generation] "${p.title}" held for review: ${p.review.reasons.join("; ")}`);
+  const topic = await storage.createTopic({
+    userId: null,
+    title: p.title,
+    slug,
+    description: content.description,
+    category: content.category,
+    difficulty: content.difficulty,
+    level: p.level,
+    practicalSteps: content.practicalSteps,
+    shortAnswer: content.shortAnswer ?? null,
+    estimatedMinutes: content.estimatedMinutes,
+    isPublic: p.review.publish,
+    mindMapData: content.mindMap,
+    confidenceScore: p.confidenceScore,
+    validationData: withModeration(p.validationResult, p.review),
+  });
+  await storage.createPrinciples(content.principles.map((pr: any, index: number) => ({
+    topicId: topic.id,
+    orderIndex: index,
+    title: pr.title,
+    explanation: pr.explanation,
+    analogy: pr.analogy,
+    visualType: pr.visualType,
+    visualData: pr.visualData,
+    keyTakeaways: pr.keyTakeaways,
+  })));
+  return topic;
 }
