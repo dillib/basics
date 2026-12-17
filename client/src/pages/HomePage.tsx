@@ -5,6 +5,7 @@ import SceneShowcase from "@/components/SceneShowcase";
 import TrendingTopics from "@/components/TrendingTopics";
 import FeaturedTopics from "@/components/FeaturedTopics";
 import FounderNote from "@/components/FounderNote";
+import MerchTeaser from "@/components/MerchTeaser";
 import PricingSection from "@/components/PricingSection";
 import WaitlistSection from "@/components/WaitlistSection";
 import CTASection from "@/components/CTASection";
@@ -156,6 +157,7 @@ export default function HomePage() {
       <TrendingTopics onTopicClick={handleTopicClick} />
       <FeaturedTopics onTopicClick={handleTopicClick} />
       <FounderNote />
+      <MerchTeaser />
       {monetizationEnabled ? (
         <PricingSection onSelectPlan={handlePlanSelect} />
       ) : (

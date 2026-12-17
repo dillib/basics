@@ -97,13 +97,28 @@ function RequestForm({ item, onDone }: { item: MerchItem; onDone: () => void }) 
 
 function MerchCard({ item, requested, onRequested }: { item: MerchItem; requested: boolean; onRequested: () => void }) {
   const [open, setOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const Icon = ICONS[item.icon];
   const soldOut = item.status === "sold_out";
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm" data-testid={`merch-${item.id}`}>
-      <div className="relative flex h-40 items-center justify-center bg-gradient-to-br from-primary/15 via-primary/5 to-amber-400/15">
-        <Icon className={`h-16 w-16 ${soldOut ? "text-muted-foreground" : "text-primary"}`} strokeWidth={1.25} aria-hidden />
+      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-primary/15 via-primary/5 to-amber-400/15">
+        {imgFailed ? (
+          <div className="flex h-full items-center justify-center">
+            <Icon className="h-16 w-16 text-primary" strokeWidth={1.25} aria-hidden />
+          </div>
+        ) : (
+          <img
+            src={item.image}
+            alt={`${item.name} (design preview)`}
+            loading="lazy"
+            width={800}
+            height={800}
+            onError={() => setImgFailed(true)}
+            className={`h-full w-full object-cover ${soldOut ? "opacity-60 grayscale" : ""}`}
+          />
+        )}
         <Badge
           variant={soldOut ? "secondary" : "default"}
           className="absolute left-3 top-3"
@@ -180,7 +195,7 @@ export default function MerchPage() {
           ))}
         </div>
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm text-muted-foreground">
-          Requesting is free and doesn't commit you to buy. We'll only email you about the items you request.
+          Photos are design previews; the final products may look slightly different. Requesting is free and doesn't commit you to buy. We'll only email you about the items you request.
           Under 13? Ask a parent to request for you.
         </p>
       </main>

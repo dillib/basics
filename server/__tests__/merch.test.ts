@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync } from 'fs';
+import path from 'path';
 import { MERCH, merchRequestError, merchItem } from '@shared/merch';
 import { summarize } from '../merch';
 import { isKnownPath, isNoindexPath } from '../seo';
@@ -8,6 +10,13 @@ describe('merch catalog', () => {
     const ids = MERCH.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const m of MERCH) expect(['coming_soon', 'sold_out']).toContain(m.status);
+  });
+
+  it('every item has a photo that exists in client/public', () => {
+    for (const m of MERCH) {
+      expect(m.image).toMatch(/^\/merch\/[a-z0-9-]+\.webp$/);
+      expect(existsSync(path.join(process.cwd(), 'client/public', m.image))).toBe(true);
+    }
   });
 
   it('nothing is marked sold out before anything has sold', () => {
