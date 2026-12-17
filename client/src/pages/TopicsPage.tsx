@@ -28,7 +28,8 @@ const difficultyColors: Record<string, string> = {
 };
 
 export default function TopicsPage() {
-  const [searchQuery, setSearchQuery] = useState("");
+  // ?q= (the home page search form and the site-search markup) pre-fills the search box.
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [location] = useLocation();

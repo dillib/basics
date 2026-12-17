@@ -89,7 +89,8 @@ describe('crawlable snapshots', () => {
   it('llms.txt lists lessons as markdown links', () => {
     const txt = buildLlmsTxt('https://www.basicstutor.com', lessons);
     expect(txt.startsWith('# BasicsTutor')).toBe(true);
-    expect(txt).toContain('- [How Tides Work](https://www.basicstutor.com/topic/how-tides-work): Why the sea rises');
+    expect(txt).toContain('- [How Tides Work](https://www.basicstutor.com/topic/how-tides-work.md): Why the sea rises');
+    expect(txt).toContain('(https://www.basicstutor.com/llms-full.txt)');
   });
 });
 
@@ -123,5 +124,82 @@ describe('static page snapshots', () => {
   });
   it('why explains the method', () => {
     expect(renderWhySnapshot()).toContain('Strip it to fundamentals');
+  });
+});
+
+import {
+  buildHomeJsonLd, filterLessons, lessonToMarkdown, buildLlmsFullTxt, buildRobotsTxt, CONTENT_SIGNAL,
+} from '../seo';
+import type { Principle } from '@shared/schema';
+
+const BASE = 'https://www.basicstutor.com';
+const tides = {
+  id: 't1', title: 'How Tides Work', slug: 'how-tides-work', category: 'Earth Science', level: 'adult', difficulty: 'beginner',
+  estimatedMinutes: 10, description: 'Why the sea rises and falls **twice** a day.', shortAnswer: 'The Moon pulls the ocean into two bulges.',
+  validationData: { sources: [{ title: 'NOAA: Tides', url: 'https://oceanservice.noaa.gov/tides' }] }, practicalSteps: ['Check a tide table.'],
+  confidenceScore: 90, updatedAt: new Date('2026-12-01T00:00:00Z'),
+} as unknown as Topic;
+const tidePrinciples = [
+  { id: 'p2', topicId: 't1', orderIndex: 1, title: 'Earth spins through the bulges', explanation: 'Two highs a day.', analogy: null, keyTakeaways: [] },
+  { id: 'p1', topicId: 't1', orderIndex: 0, title: 'Gravity weakens with distance', explanation: 'The near side is pulled harder.', analogy: 'Like a stretched rubber band.', keyTakeaways: ['Near side pulled more'] },
+] as unknown as Principle[];
+
+describe('home page (cycle 1a)', () => {
+  it('home snapshot has a search form, how-it-works and a lesson per subject', () => {
+    const html = renderHomeSnapshot(lessons.slice(0, 1), lessons);
+    expect(html).toContain('<form action="/topics" method="get" role="search">');
+    expect(html).toContain('name="q"');
+    expect(html).toContain('How it works');
+    expect(html).toContain('Browse by subject');
+    expect(html).toContain('href="/topic/how-dna-works"');
+    expect(html.match(/<h1/g)?.length).toBe(1);
+  });
+  it('home JSON-LD lists the featured lessons in order', () => {
+    const ld = buildHomeJsonLd(BASE, lessons.slice(0, 2)) as { '@type': string; itemListElement: { position: number; url: string }[] };
+    expect(ld['@type']).toBe('ItemList');
+    expect(ld.itemListElement.map((i) => i.url)).toEqual([`${BASE}/topic/how-tides-work`, `${BASE}/topic/how-dna-works`]);
+    expect(ld.itemListElement[0].position).toBe(1);
+  });
+  it('filterLessons matches title or description, case-insensitive', () => {
+    expect(filterLessons(lessons, 'TIDES').map((t) => t.slug)).toEqual(['how-tides-work']);
+    expect(filterLessons(lessons, 'sea rises').map((t) => t.slug)).toEqual(['how-tides-work']);
+    expect(filterLessons(lessons, '  ')).toHaveLength(3);
+  });
+  it('injectMeta writes alternate links and drops old ones', () => {
+    const html = injectMeta('<html><head><link rel="alternate" href="old" /></head></html>', { title: 'x', description: 'y', url: 'u', alternates: [{ type: 'text/markdown', href: `${BASE}/topic/a.md` }] });
+    expect(html).toContain(`<link rel="alternate" type="text/markdown" href="${BASE}/topic/a.md" />`);
+    expect(html).not.toContain('href="old"');
+  });
+});
+
+describe('markdown lessons (cycle 1b)', () => {
+  const md = lessonToMarkdown(tides, tidePrinciples, BASE);
+  it('starts with the title and links the canonical page', () => {
+    expect(md.startsWith('# How Tides Work\n')).toBe(true);
+    expect(md).toContain(`Source: ${BASE}/topic/how-tides-work`);
+    expect(md).toContain('> Why the sea rises and falls twice a day.');
+  });
+  it('has the short answer, principles in order, analogy, takeaways, steps and sources', () => {
+    expect(md).toContain('## The short answer\n\nThe Moon pulls the ocean into two bulges.');
+    expect(md.indexOf('## 1. Gravity weakens with distance')).toBeLessThan(md.indexOf('## 2. Earth spins through the bulges'));
+    expect(md).toContain('**Analogy:** Like a stretched rubber band.');
+    expect(md).toContain('- Near side pulled more');
+    expect(md).toContain('## Put it into practice\n\n- Check a tide table.');
+    expect(md).toContain('1. [NOAA: Tides](https://oceanservice.noaa.gov/tides)');
+  });
+  it('llms-full.txt has a header and every lesson', () => {
+    const dna = { ...tides, id: 't2', title: 'How DNA Works', slug: 'how-dna-works', category: 'Biology' } as Topic;
+    const full = buildLlmsFullTxt(BASE, [{ topic: tides, principles: tidePrinciples }, { topic: dna, principles: [] }]);
+    expect(full.startsWith('# BasicsTutor: every lesson, full text')).toBe(true);
+    expect(full).toContain('# How Tides Work');
+    expect(full).toContain('# How DNA Works');
+    expect(full).toContain(`${BASE}/llms.txt`);
+  });
+  it('robots.txt keeps the rules and adds the content signal', () => {
+    const txt = buildRobotsTxt(BASE);
+    expect(txt).toContain(`Content-Signal: ${CONTENT_SIGNAL}`);
+    expect(txt).toContain('Disallow: /admin\nDisallow: /api/');
+    expect(txt).toContain(`Sitemap: ${BASE}/sitemap.xml`);
+    expect(txt.indexOf('User-agent: *')).toBeLessThan(txt.indexOf('Content-Signal'));
   });
 });

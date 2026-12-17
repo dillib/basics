@@ -7,7 +7,7 @@ import {
   buildTopicMeta, buildPageMeta, injectMeta, injectContent, renderContentSnapshot,
   renderLibrarySnapshot, renderHomeSnapshot, renderAboutSnapshot, renderHelpSnapshot, renderWhySnapshot,
   renderContactSnapshot, renderTestPrepSnapshot, renderTutorSnapshot, renderHomeworkSnapshot, publicBaseUrl, isKnownPath, isNoindexPath,
-  type LessonLink,
+  buildHomeJsonLd, filterLessons, type LessonLink,
 } from "./seo";
 
 // The library/home snapshots list every public lesson; cache the list briefly
@@ -15,12 +15,15 @@ import {
 let lessonCache: { at: number; lessons: LessonLink[]; featured: LessonLink[] } | null = null;
 async function publicLessons() {
   if (lessonCache && Date.now() - lessonCache.at < 5 * 60_000) return lessonCache;
-  const [all, trending] = await Promise.all([storage.getPublicTopics(), storage.getTrendingTopics()]);
+  // Featured = the hand-picked sample lessons the React home page shows
+  // (FeaturedTopics -> /api/sample-topics), so crawlers and people see the
+  // same list. Trending fills in only if there are no samples.
+  const [all, samples, trending] = await Promise.all([storage.getPublicTopics(), storage.getSampleTopics(), storage.getTrendingTopics()]);
   const link = (t: { title: string; slug: string; category: string | null; description: string | null }): LessonLink =>
     ({ title: t.title, slug: t.slug, category: t.category, description: t.description });
   const lessons = all.map(link);
-  const seen = new Set(trending.map((t) => t.slug));
-  const featured = [...trending.map(link), ...lessons.filter((t) => !seen.has(t.slug))].slice(0, 24);
+  const picks = samples.filter((t) => t.isPublic);
+  const featured = (picks.length ? picks : trending).map(link).slice(0, 12);
   lessonCache = { at: Date.now(), lessons, featured };
   return lessonCache;
 }
@@ -78,7 +81,10 @@ export function serveStatic(app: Express) {
             import("./lesson-qa").then((m) => m.getFaq(topic.id)).catch(() => []),
           ]);
           // Held (unlisted) lessons stay reachable by link but out of search.
-          const meta = { ...buildTopicMeta(topic, base, principles, faq), ...(topic.isPublic ? {} : { robots: "noindex" }) };
+          const meta = {
+            ...buildTopicMeta(topic, base, principles, faq),
+            ...(topic.isPublic ? { alternates: [{ type: "text/markdown", href: `${base}/topic/${topic.slug}.md` }] } : { robots: "noindex" }),
+          };
           if (topic.isPublic) cacheable(res);
           return html(res, 200, injectContent(injectMeta(indexHtml, meta), renderContentSnapshot(topic, principles, related, faq)));
         }
@@ -90,9 +96,21 @@ export function serveStatic(app: Express) {
 
       const pageMeta = buildPageMeta(pathname, base);
       if (pageMeta) {
+        // /topics?q=...: a search result page. Show the matching lessons, but
+        // keep it out of the index (canonical stays /topics) so endless query
+        // URLs never compete with the real library page.
+        const q = pathname === "/topics" && typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
+        if (q) pageMeta.robots = "noindex, follow";
+        if (pathname === "/") {
+          const { featured } = await publicLessons();
+          pageMeta.jsonLd = buildHomeJsonLd(base, featured);
+        }
         let body = injectMeta(indexHtml, pageMeta);
-        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons));
-        if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured));
+        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot(filterLessons((await publicLessons()).lessons, q)));
+        if (pathname === "/") {
+          const { featured, lessons } = await publicLessons();
+          body = injectContent(body, renderHomeSnapshot(featured, lessons));
+        }
         const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) body = injectContent(body, staticSnapshot());
         cacheable(res);

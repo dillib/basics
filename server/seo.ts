@@ -45,6 +45,8 @@ export interface PageMeta {
   image?: string;
   type?: string; // og:type
   jsonLd?: Record<string, unknown>;
+  /** Other formats of the same page, e.g. the lesson's markdown copy. */
+  alternates?: { type: string; href: string }[];
 }
 
 /** Sources saved by the research step (validationData.sources), if any. */
@@ -176,7 +178,8 @@ export function injectMeta(html: string, meta: PageMeta): string {
     .replace(/<meta\s+name=["']description["'][^>]*>/gi, "")
     .replace(/<meta\s+property=["']og:[^"']*["'][^>]*>/gi, "")
     .replace(/<meta\s+name=["']twitter:[^"']*["'][^>]*>/gi, "")
-    .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, "");
+    .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, "")
+    .replace(/<link\s+rel=["']alternate["'][^>]*>/gi, "");
 
   const image = meta.image ? escapeHtml(meta.image) : "";
   // We now generate a proper 1200x630 card per topic, so use the large card.
@@ -202,6 +205,7 @@ export function injectMeta(html: string, meta: PageMeta): string {
     `\n    <meta name="twitter:description" content="${escapeHtml(meta.description)}" />` +
     (image ? `\n    <meta name="twitter:image" content="${image}" />` : "") +
     jsonLd +
+    (meta.alternates ?? []).map((a) => `\n    <link rel="alternate" type="${escapeHtml(a.type)}" href="${escapeHtml(a.href)}" />`).join("") +
     (meta.robots ? `\n    <meta name="robots" content="${escapeHtml(meta.robots)}" />` : "") +
     "\n  ";
 
@@ -416,22 +420,58 @@ ${groups}
   </main>`;
 }
 
-/** Crawlable home page: what BasicsTutor is, plus links into the library. */
-export function renderHomeSnapshot(featured: LessonLink[]): string {
+/**
+ * Crawlable home page: what BasicsTutor is, a real search form, the featured
+ * lessons (the same sample lessons the React home page shows) and a few
+ * lessons per subject, so every field is one link from the home page.
+ */
+export function renderHomeSnapshot(featured: LessonLink[], all: LessonLink[] = []): string {
+  const fields = byField(all)
+    .map(([field, ts]) => `<li><strong>${escapeHtml(field)}:</strong> ${ts.slice(0, 3).map(lessonAnchor).join(", ")}</li>`)
+    .join("");
   // Visually hidden: the real home page (hero) looks nothing like this list, so
   // showing it for the moment before the app loads read as a broken page.
   // Crawlers and screen readers still get it.
   return `<main class="sr-only">
   <div class="container mx-auto px-6 py-12">
     <h1 class="text-4xl font-bold mb-4">Understand anything, explained from first principles</h1>
-    <p class="text-lg text-muted-foreground mb-8">Type any topic and BasicsTutor breaks it down to the few truths it rests on, then rebuilds it step by step until it clicks, with quizzes and printable reference sheets. Free while it's early.</p>
-    <nav class="mb-8"><a href="/topics">Browse the Topic Library</a> · <a href="/why">The Method</a> · <a href="/help">Help</a></nav>
+    <p class="text-lg text-muted-foreground mb-8">Stop memorizing. Start understanding. Type any topic and BasicsTutor breaks it down to the few truths it rests on, then rebuilds it step by step until it clicks, with a live visual for each idea, a quiz and a printable reference sheet. Free while it's early.</p>
+    <form action="/topics" method="get" role="search"><label for="ssr-q">Search lessons</label> <input id="ssr-q" name="q" type="search" /> <button type="submit">Search</button></form>
+    <nav class="mb-8"><a href="/topics">Browse the Topic Library</a> · <a href="/why">The Method</a> · <a href="/homework">Homework help</a> · <a href="/tutor">Tutor for kids</a> · <a href="/help">Help</a></nav>
+    <section>
+      <h2 class="text-xl font-semibold mb-3">How it works</h2>
+      <ol class="list-decimal pl-5 space-y-1"><li>Type any topic, from quantum physics to baking bread.</li><li>BasicsTutor finds the few fundamental truths it rests on.</li><li>It rebuilds the idea principle by principle, with a live visual, a quiz and a printable sheet.</li></ol>
+    </section>
     <section>
       <h2 class="text-xl font-semibold mb-3">Popular lessons</h2>
-      <ul class="list-disc pl-5 space-y-1">${featured.map((t) => `<li>${lessonAnchor(t)}</li>`).join("")}</ul>
-    </section>
+      <ul class="list-disc pl-5 space-y-1">${featured.map((t) => `<li>${lessonAnchor(t)}${t.description ? `: ${escapeHtml(clampDescription(plain(t.description), 140))}` : ""}</li>`).join("")}</ul>
+    </section>${fields ? `
+    <section>
+      <h2 class="text-xl font-semibold mb-3">Browse by subject</h2>
+      <ul class="list-disc pl-5 space-y-1">${fields}</ul>
+    </section>` : ""}
   </div>
   </main>`;
+}
+
+/** Home page JSON-LD: the featured lessons as an ItemList (site-wide WebSite/Organization live in index.html). */
+export function buildHomeJsonLd(baseUrl: string, featured: LessonLink[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "@id": `${baseUrl}/#popular-lessons`,
+    name: "Popular lessons",
+    itemListElement: featured.map((t, i) => ({
+      "@type": "ListItem", position: i + 1, name: cleanLessonTitle(t.title), url: `${baseUrl}/topic/${t.slug}`,
+    })),
+  };
+}
+
+/** Lessons whose title or description contains q (the server side of /topics?q=). */
+export function filterLessons(lessons: LessonLink[], q: string): LessonLink[] {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return lessons;
+  return lessons.filter((t) => t.title.toLowerCase().includes(needle) || (t.description ?? "").toLowerCase().includes(needle));
 }
 
 // Crawlable text for the static pages (same copy the app renders).
@@ -523,14 +563,16 @@ export function renderTutorSnapshot(): string {
     </ul>`);
 }
 
-/** llms.txt: a plain map of the site for AI assistants (llmstxt.org). */
+/** llms.txt: a plain map of the site for AI assistants (llmstxt.org). Lesson links point at the markdown copy. */
 export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
   const sections = byField(lessons)
-    .map(([field, ts]) => `## ${field}\n\n${ts.map((t) => `- [${t.title}](${baseUrl}/topic/${t.slug})${t.description ? `: ${clampDescription(plain(t.description), 140)}` : ""}`).join("\n")}`)
+    .map(([field, ts]) => `## ${field}\n\n${ts.map((t) => `- [${t.title}](${baseUrl}/topic/${t.slug}.md)${t.description ? `: ${clampDescription(plain(t.description), 140)}` : ""}`).join("\n")}`)
     .join("\n\n");
   return `# BasicsTutor
 
 > Free lessons that explain any topic from first principles: the few fundamental truths it rests on, rebuilt step by step, with real-world analogies, practice steps and cited sources. Levels for kids, teens and adults.
+
+Every lesson is a web page at ${baseUrl}/topic/<slug> and plain markdown at ${baseUrl}/topic/<slug>.md. The links below go to the markdown.
 
 - [Topic Library](${baseUrl}/topics): every lesson, grouped by field
 - [The Method](${baseUrl}/why): how BasicsTutor teaches
@@ -538,6 +580,76 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 
 ${sections}
+
+## Optional
+
+- [All lessons, full text](${baseUrl}/llms-full.txt): every lesson above in one markdown file
+`;
+}
+
+/**
+ * One lesson as markdown: the same content as the crawler snapshot
+ * (short answer, principles with analogy and takeaways, practice steps,
+ * sources), for AI assistants and anyone who wants the plain text.
+ */
+export function lessonToMarkdown(topic: Topic, principles: Principle[], baseUrl: string): string {
+  const url = `${baseUrl}/topic/${topic.slug}`;
+  const meta = [
+    canonicalCategory(topic.category),
+    isLevel(topic.level) ? `Level: ${LEVEL_LABELS[topic.level]}` : null,
+    topic.difficulty,
+    topic.estimatedMinutes ? `${topic.estimatedMinutes} min` : null,
+  ].filter(Boolean).join(" · ");
+  const out: string[] = [`# ${cleanLessonTitle(topic.title)}`, ""];
+  if (topic.description) out.push(`> ${plain(topic.description).replace(/\s+/g, " ").trim()}`, "");
+  out.push(`Source: ${url}  `, `${meta}  `, `${lessonByline(topic)}`, "");
+  const answer = (topic as { shortAnswer?: string | null }).shortAnswer;
+  if (answer) out.push("## The short answer", "", answer, "");
+  else if (principles.length) out.push("## The short answer", "", `It comes down to ${principles.length} ideas:`, "", ...principles.map((p, i) => `${i + 1}. ${p.title}`), "");
+  const advice = adviceKind(topic.slug);
+  if (advice) out.push(`_${ADVICE_NOTE[advice]}_`, "");
+  [...principles].sort((a, b) => a.orderIndex - b.orderIndex).forEach((p, i) => {
+    out.push(`## ${i + 1}. ${p.title}`, "", p.explanation, "");
+    if (p.analogy) out.push(`**Analogy:** ${p.analogy}`, "");
+    if (p.keyTakeaways?.length) out.push("Key takeaways:", "", ...p.keyTakeaways.map((k) => `- ${k}`), "");
+  });
+  const steps = practicalSteps(topic);
+  if (steps.length) out.push("## Put it into practice", "", ...steps.map((s) => `- ${s}`), "");
+  const sources = topicSources(topic);
+  if (sources.length) out.push("## Sources", "", ...sources.map((s, i) => `${i + 1}. [${s.title.replace(/[\[\]]/g, "")}](${s.url})${s.date ? ` (${s.date})` : ""}`), "");
+  out.push("---", "", `From BasicsTutor, free lessons explained from first principles: ${url}`, "");
+  return out.join("\n");
+}
+
+/** llms-full.txt: every public lesson's markdown in one file, grouped by field. */
+export function buildLlmsFullTxt(baseUrl: string, lessons: { topic: Topic; principles: Principle[] }[]): string {
+  const order = new Map(CANONICAL_ORDER.map((f, i) => [f, i]));
+  const sorted = [...lessons].sort((a, b) =>
+    (order.get(canonicalCategory(a.topic.category)) ?? 99) - (order.get(canonicalCategory(b.topic.category)) ?? 99) ||
+    a.topic.title.localeCompare(b.topic.title));
+  const header = `# BasicsTutor: every lesson, full text
+
+> ${lessons.length} free lessons, each explained from first principles. Index: ${baseUrl}/llms.txt. Each lesson's canonical page is linked under its title.`;
+  return [header, ...sorted.map((l) => lessonToMarkdown(l.topic, l.principles, baseUrl))].join("\n\n---\n\n");
+}
+
+/**
+ * Content signals (Cloudflare Content Signals Policy): search = index and
+ * link to us; ai-input = use a lesson to answer a question in real time,
+ * with a link; ai-train = train AI models. Pranav decides ai-train.
+ */
+export const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
+
+export function buildRobotsTxt(baseUrl: string): string {
+  return `# Content signals: search = building a search index and showing links and short excerpts;
+# ai-input = using content as input to AI answers in real time; ai-train = training or fine-tuning AI models.
+User-agent: *
+Content-Signal: ${CONTENT_SIGNAL}
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: ${baseUrl}/sitemap.xml
 `;
 }
 
