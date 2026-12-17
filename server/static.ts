@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
 import { isBlocked } from "./moderation";
+import { withLessonSummary } from "./lesson-summaries";
 import { fieldFromSlug } from "../client/src/lib/categories";
 import { WORKSHEET_BY_SLUG } from "@shared/worksheets";
 import {
@@ -77,7 +78,8 @@ export function serveStatic(app: Express) {
       const mdMatch = pathname.match(/^\/topic\/([^/]+)\.md$/);
       if (mdMatch) {
         const slug = decodeURIComponent(mdMatch[1]);
-        const topic = await storage.getTopicBySlug(slug);
+        const found = await storage.getTopicBySlug(slug);
+        const topic = found && withLessonSummary(found);
         if (topic?.redirectTo) return res.redirect(301, `/topic/${encodeURIComponent(topic.redirectTo)}.md`);
         if (!topic || !topic.isPublic || isBlocked(topic)) return res.status(404).type("text/plain").send("Lesson not found\n");
         const [principles, faq] = await Promise.all([
@@ -92,7 +94,8 @@ export function serveStatic(app: Express) {
       const match = pathname.match(/^\/topic\/([^/]+)$/);
       if (match) {
         const slug = decodeURIComponent(match[1]);
-        const topic = await storage.getTopicBySlug(slug);
+        const found = await storage.getTopicBySlug(slug);
+        const topic = found && withLessonSummary(found);
         if (topic?.redirectTo) {
           return res.redirect(301, `/topic/${encodeURIComponent(topic.redirectTo)}`);
         }
