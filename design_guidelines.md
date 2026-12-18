@@ -1,3 +1,5 @@
+> **Superseded.** This early brief (purple gradients, SF Pro, Replit login) no longer matches the product. The design source is now [docs/DESIGN.md](docs/DESIGN.md). Kept for history only.
+
 # BasicsTutor.com Design Guidelines
 
 ## Design Approach

@@ -134,11 +134,11 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
       <Card className="border-card-border overflow-hidden">
         <CardContent className="p-8 text-center">
           <div className="flex flex-col items-center gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-primary" aria-hidden />
             <div>
-              <p className="font-medium">Generating Quiz...</p>
+              <p className="font-medium">Writing your quiz…</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Creating personalized questions for {topicTitle || "this topic"}
+                Questions on {topicTitle || "this lesson"}. This takes a few seconds.
               </p>
             </div>
           </div>
@@ -154,12 +154,12 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 mx-auto mb-4">
             <XCircle className="h-8 w-8 text-destructive" />
           </div>
-          <h3 className="text-lg font-semibold mb-2">Could not load quiz</h3>
+          <h3 className="text-lg font-semibold mb-2">Couldn't make the quiz</h3>
           <p className="text-sm text-muted-foreground mb-6">
-            Please sign in to take quizzes, or try again later.
+            Something went wrong on our side. Your lesson is still here.
           </p>
-          <Button variant="outline" onClick={() => createQuizMutation.mutate()}>
-            Try Again
+          <Button variant="outline" onClick={() => createQuizMutation.mutate()} data-testid="button-retry-quiz">
+            Try again
           </Button>
         </CardContent>
       </Card>
@@ -194,14 +194,14 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 200, damping: 15 }}
             className={`flex h-24 w-24 items-center justify-center rounded-full mx-auto mb-6 ${
-              isPassing ? "bg-green-100 dark:bg-green-900/30" : "bg-yellow-100 dark:bg-yellow-900/30"
+              isPassing ? "bg-success/15" : "bg-warning/15"
             }`}
           >
             <span className="text-4xl font-bold">{percentage}%</span>
           </motion.div>
           
           <h3 className="text-2xl font-bold mb-2" data-testid="text-quiz-result">
-            {isPassing ? "Excellent Work!" : "Good Effort!"}
+            {isPassing ? "Nice work" : "Good effort"}
           </h3>
           <p className="text-muted-foreground mb-6">
             You answered {score} out of {questions.length} questions correctly.
@@ -213,12 +213,12 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
           
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button variant="outline" onClick={handleRestart} data-testid="button-restart-quiz">
-              <RotateCcw className="h-4 w-4 mr-2" />
-              Try Again
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              Try again
             </Button>
             <Button onClick={onComplete} data-testid="button-continue-learning">
-              Continue Learning
-              <ArrowRight className="h-4 w-4 ml-2" />
+              Continue learning
+              <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           </div>
         </CardContent>
@@ -263,30 +263,30 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
                     key={index}
                     onClick={() => handleSelectAnswer(index)}
                     disabled={isAnswered || submitAnswerMutation.isPending}
-                    className={`flex items-center gap-3 w-full text-left p-4 rounded-lg border transition-all duration-150 ${
+                    className={`flex items-center gap-3 w-full min-h-11 text-left p-4 rounded-control border transition-[transform,background-color,border-color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       showCorrect
-                        ? "border-green-500 bg-green-50 dark:bg-green-900/20"
+                        ? "border-success bg-success/10"
                         : showIncorrect
-                        ? "border-red-500 bg-red-50 dark:bg-red-900/20"
+                        ? "border-destructive bg-destructive/10"
                         : isSelected
                         ? "border-primary bg-primary/5"
-                        : "border-border hover-elevate hover:border-primary/40 hover:shadow-glow-sm active:scale-[0.99]"
+                        : "border-border hover-elevate hover:border-primary/40 active:scale-[0.99] motion-reduce:active:scale-100"
                     } ${isAnswered ? "cursor-default" : "cursor-pointer"}`}
                     data-testid={`button-option-${index}`}
                   >
                     <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
                       showCorrect
-                        ? "border-green-500 bg-green-500 text-white"
+                        ? "border-success bg-success text-success-foreground"
                         : showIncorrect
-                        ? "border-red-500 bg-red-500 text-white"
+                        ? "border-destructive bg-destructive text-destructive-foreground"
                         : isSelected
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-muted-foreground/30"
                     }`}>
                       {showCorrect ? (
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-4 w-4" aria-label="Correct answer" />
                       ) : showIncorrect ? (
-                        <XCircle className="h-4 w-4" />
+                        <XCircle className="h-4 w-4" aria-label="Your answer, incorrect" />
                       ) : (
                         <span className="text-xs font-medium">{String.fromCharCode(65 + index)}</span>
                       )}
@@ -303,14 +303,13 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`p-4 rounded-lg mb-6 ${
-                  selectedAnswer === correctAnswer
-                    ? "bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800"
-                    : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800"
+                role="status"
+                className={`p-4 rounded-control border-l-4 bg-muted/50 mb-6 ${
+                  selectedAnswer === correctAnswer ? "border-l-success" : "border-l-warning"
                 }`}
               >
                 <p className="text-sm font-medium mb-1">
-                  {selectedAnswer === correctAnswer ? "Correct!" : "Not quite right"}
+                  {selectedAnswer === correctAnswer ? "Correct" : "Not quite"}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {currentExplanation || question.explanation}
@@ -319,9 +318,14 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
             )}
 
             {isAnswered && (
-              <Button onClick={handleNextQuestion} className="w-full" data-testid="button-next-question">
-                {currentQuestion < questions.length - 1 ? "Next Question" : "See Results"}
-                <ArrowRight className="h-4 w-4 ml-2" />
+              <Button
+                onClick={handleNextQuestion}
+                loading={completeQuizMutation.isPending}
+                className="w-full min-h-11 rounded-control"
+                data-testid="button-next-question"
+              >
+                {currentQuestion < questions.length - 1 ? "Next question" : "See results"}
+                {!completeQuizMutation.isPending && <ArrowRight className="h-4 w-4" aria-hidden />}
               </Button>
             )}
           </motion.div>
