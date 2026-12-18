@@ -78,27 +78,29 @@ export default function QualityBadge({ topic, variant = "default", showFeedback 
     );
   }
 
+  // A quiet text control, not a coloured pill (docs/DESIGN.md): it sits in
+  // the lesson's meta line and opens the same quality details.
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Badge 
-          variant="outline" 
-          className={`cursor-pointer gap-1.5 ${isExpertVerified ? 'border-green-500/50 bg-green-50 dark:bg-green-950/30' : 'border-blue-500/50 bg-blue-50 dark:bg-blue-950/30'}`}
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded-control text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="badge-quality"
         >
           {isExpertVerified ? (
             <>
-              <Shield className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
-              <span className="text-green-700 dark:text-green-300">AI Verified</span>
+              <Shield className="h-3.5 w-3.5" aria-hidden />
+              <span>AI verified</span>
             </>
           ) : (
             <>
-              <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span className="text-blue-700 dark:text-blue-300">AI Crafted</span>
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <span>AI crafted</span>
             </>
           )}
-          <Info className="h-3 w-3 opacity-50" />
-        </Badge>
+          <Info className="h-3 w-3 opacity-50" aria-hidden />
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-80" align="start">
         <QualityPopoverContent 

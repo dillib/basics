@@ -5,7 +5,9 @@ import type { Topic, Principle } from "@shared/schema";
 interface ReferenceSheetGeneratorProps {
   topic: Topic;
   principles: Principle[];
-  variant?: "default" | "compact";
+  /** default: filled; outline: a secondary action beside the lesson title
+   *  (the quiz keeps the one filled button); compact: icon in the toolbar. */
+  variant?: "default" | "outline" | "compact";
   className?: string;
 }
 
@@ -19,7 +21,7 @@ export default function ReferenceSheetGenerator({ topic, principles, variant = "
 
   if (variant === "compact") {
     return (
-      <Button variant="outline" size="sm" onClick={open} disabled={disabled} className={className} data-testid="button-download-sheet-compact" title="Reference sheet (print or save as PDF)">
+      <Button variant="ghost" size="icon" onClick={open} disabled={disabled} className={className} data-testid="button-download-sheet-compact" title="Reference sheet (print or save as PDF)">
         <Download className="h-4 w-4" />
         <span className="sr-only">Reference sheet</span>
       </Button>
@@ -27,9 +29,9 @@ export default function ReferenceSheetGenerator({ topic, principles, variant = "
   }
 
   return (
-    <Button variant="default" onClick={open} disabled={disabled} className={className} data-testid="button-download-sheet">
-      <FileText className="h-4 w-4 mr-2" />
-      Reference Sheet
+    <Button variant={variant === "outline" ? "outline" : "default"} onClick={open} disabled={disabled} className={className} data-testid="button-download-sheet">
+      <FileText className="h-4 w-4" aria-hidden />
+      Reference sheet
     </Button>
   );
 }

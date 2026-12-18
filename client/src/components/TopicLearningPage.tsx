@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MetaLine } from "@/components/ui/meta-line";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   BookOpen,
@@ -16,18 +17,18 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  BookmarkPlus,
   Share2,
   ArrowRight,
-  AlertCircle,
   Sparkles,
   Lock,
   CreditCard,
   MessageCircle,
   LayoutList,
-  List
+  List,
+  Library
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { isNotFoundError, retryUnlessNotFound } from "@/lib/httpErrors";
 import type { Topic, Principle, Progress as ProgressType, User } from "@shared/schema";
 import Quiz from "./Quiz";
 import { useAuth } from "@/hooks/useAuth";
@@ -57,6 +58,81 @@ import ShortAnswer from "./ShortAnswer";
 import LessonFeedback from "./LessonFeedback";
 import { reportLessonView } from "@/lib/attribution";
 import { ContentPaywall } from "./ContentPaywall";
+
+/**
+ * A lesson that doesn't exist: say so plainly and give the next step
+ * (docs/DESIGN.md: no dead ends). The slug becomes the suggested search.
+ */
+function LessonNotFound({ slug }: { slug?: string }) {
+  const [, navigate] = useLocation();
+  const guess = (slug ?? "").replace(/[-_]+/g, " ").trim();
+  const [query, setQuery] = useState(guess);
+  const { data: samples = [] } = useQuery<Topic[]>({ queryKey: ["/api/sample-topics"] });
+  const suggestions = samples.slice(0, 3);
+  const go = () => {
+    const q = query.trim();
+    // /topics?topic= opens the "Create a lesson" box with this title filled in.
+    navigate(q ? `/topics?topic=${encodeURIComponent(q)}` : "/topics");
+  };
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-xl px-4 py-16 sm:py-24" data-testid="state-lesson-not-found">
+        <h1 className="font-display text-3xl sm:text-5xl mb-3 [text-wrap:balance]">We don't have this lesson yet</h1>
+        <p className="text-muted-foreground mb-8">
+          Create it in about 30 seconds, or start one of the most-read lessons below.
+        </p>
+        <form
+          className="flex gap-2 mb-12"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go();
+          }}
+        >
+          <label htmlFor="not-found-search" className="sr-only">Lesson to create</label>
+          <div className="relative flex-1">
+            <Sparkles className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              id="not-found-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="What do you want to learn?"
+              className="h-11 w-full rounded-control border border-input bg-card pl-9 pr-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="input-not-found-search"
+            />
+          </div>
+          <Button type="submit" className="h-11 rounded-control" data-testid="button-not-found-create">
+            Create lesson
+          </Button>
+        </form>
+        {suggestions.length > 0 && (
+          <>
+            <p className="mb-2 text-sm font-medium text-muted-foreground">Popular lessons</p>
+            <ul className="divide-y divide-border border-y border-border mb-8">
+              {suggestions.map((t) => (
+                <li key={t.id}>
+                  <a
+                    href={`/topic/${t.slug}`}
+                    className="flex items-center justify-between gap-4 py-3 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
+                    data-testid={`link-suggested-${t.slug}`}
+                  >
+                    <span className="font-medium">{cleanLessonTitle(t.title)}</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <Button variant="outline" asChild className="rounded-control">
+          <a href="/topics" data-testid="link-browse-lessons">
+            <Library className="h-4 w-4" aria-hidden />
+            Browse all lessons
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 interface TopicLearningPageProps {
   topicId?: string;
@@ -94,6 +170,9 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
   const { data: topic, isLoading: topicLoading, error: topicError } = useQuery<Topic>({
     queryKey: ['/api/topics', slug],
     enabled: !!slug,
+    // A 404 is an answer, not a hiccup: say so at once instead of retrying
+    // for several seconds behind a loading screen. Other errors still retry.
+    retry: retryUnlessNotFound,
   });
 
   const { data: principles = [], isLoading: principlesLoading } = useQuery<Principle[]>({
@@ -297,31 +376,18 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
     // network, server hiccup) keeps the lesson the server already sent on
     // screen: swapping it for "Topic Not Found" made search engines' renderers
     // file real lessons as soft 404s.
-    const notFound = !topicError || /^404\b/.test((topicError as Error).message ?? "");
-    const card = (
+    const notFound = !topicError || isNotFoundError(topicError);
+    const card = notFound ? (
+      <LessonNotFound slug={slug} />
+    ) : (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Card className="max-w-md w-full mx-4">
-          <CardContent className="p-8 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 mx-auto mb-4">
-              <AlertCircle className="h-8 w-8 text-destructive" />
-            </div>
-            <h2 className="text-xl font-semibold mb-2">{notFound ? "Topic Not Found" : "Couldn't load this lesson"}</h2>
-            <p className="text-muted-foreground mb-6">
-              {notFound
-                ? "The topic you're looking for doesn't exist or hasn't been generated yet."
-                : "Something went wrong on our side. Please try again in a moment."}
-            </p>
-            {notFound ? (
-              <Button onClick={() => window.history.back()} data-testid="button-go-back">
-                Go Back
-              </Button>
-            ) : (
-              <Button onClick={() => window.location.reload()} data-testid="button-retry">
-                Try again
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <div className="max-w-md w-full mx-4 text-center" data-testid="state-lesson-error">
+          <h1 className="font-display text-3xl mb-3">Couldn't load this lesson</h1>
+          <p className="text-muted-foreground mb-6">Something went wrong on our side. Please try again in a moment.</p>
+          <Button onClick={() => window.location.reload()} data-testid="button-retry">
+            Try again
+          </Button>
+        </div>
       </div>
     );
     return notFound ? card : <SnapshotOr fallback={card} />;
@@ -429,18 +495,22 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
       <div className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between gap-4 h-14">
-            <div className="flex items-center gap-2 min-w-0">
-              <Badge variant="secondary" className="shrink-0">{topic.category}</Badge>
-              <Separator orientation="vertical" className="h-4" />
+            <div className="flex flex-1 items-center gap-2 min-w-0">
+              {topic.category && (
+                <>
+                  <span className="hidden sm:inline shrink-0 text-sm text-muted-foreground">{topic.category}</span>
+                  <Separator orientation="vertical" className="hidden sm:block h-4" />
+                </>
+              )}
               <span className="text-sm font-medium truncate">{cleanLessonTitle(topic.title)}</span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground">
                 <Clock className="h-4 w-4" />
                 <span>{formatTime(topic.estimatedMinutes || 30)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Progress value={calculatedProgress} className="w-24 h-2" />
+                <Progress value={calculatedProgress} className="w-12 sm:w-24 h-2" aria-label="Lesson progress" />
                 <span className="text-sm font-medium" data-testid="text-progress">{calculatedProgress}%</span>
               </div>
               <div className="flex items-center gap-1">
@@ -461,9 +531,6 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                   principles={accessiblePrinciples}
                   variant="compact"
                 />
-                <Button variant="ghost" size="icon" data-testid="button-bookmark">
-                  <BookmarkPlus className="h-4 w-4" />
-                </Button>
                 <Button variant="ghost" size="icon" onClick={handleShare} aria-label="Share this topic" data-testid="button-share">
                   <Share2 className="h-4 w-4" />
                 </Button>
@@ -492,11 +559,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                     For {LEVEL_LABELS[topic.level as Level]}
                   </Badge>
                 )}
-                {isSampleTopic ? (
-                  <Badge variant="default" className="bg-green-600 text-white" data-testid="badge-free">
-                    Free
-                  </Badge>
-                ) : !canAccessAllPrinciples && (
+                {!isSampleTopic && !canAccessAllPrinciples && (
                   <Button 
                     size="sm"
                     onClick={handlePurchase}
@@ -519,16 +582,21 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
               <p className="text-sm text-muted-foreground mb-4" data-testid="text-lesson-byline">
                 {lessonByline(topic)} · <a href="/about#how-lessons-are-made" className="underline-offset-4 hover:text-foreground hover:underline">How we make lessons</a>
               </p>
-              <div className="flex flex-wrap items-center gap-4">
-                <Badge>{topic.difficulty}</Badge>
-                <QualityBadge topic={topic} />
-                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  <span>{formatTime(topic.estimatedMinutes || 30)} to complete</span>
-                </div>
+              <MetaLine
+                className="mb-4"
+                data-testid="text-lesson-meta"
+                items={[
+                  isSampleTopic && <span data-testid="badge-free">Free</span>,
+                  topic.difficulty && <span className="capitalize">{topic.difficulty}</span>,
+                  <><Clock className="h-3.5 w-3.5" aria-hidden />{formatTime(topic.estimatedMinutes || 30)}</>,
+                  <QualityBadge topic={topic} />,
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-3">
                 <ReferenceSheetGenerator
                   topic={topic}
                   principles={accessiblePrinciples}
+                  variant="outline"
                 />
                 {isAuthenticated && (
                   <CertificateGenerator
@@ -581,7 +649,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
             <div className="space-y-4 mb-12">
               <div className="flex items-center gap-2 mb-6">
                 <Lightbulb className="h-5 w-5 text-primary" />
-                <h2 className="text-xl font-semibold">First Principles</h2>
+                <h2 className="text-xl font-semibold">First principles</h2>
               </div>
 
               {principles.length === 0 ? (
@@ -638,7 +706,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                                 </Badge>
                               )}
                               {!isSampleTopic && index < 2 && !canAccessAllPrinciples && (
-                                <Badge variant="default" className="ml-2 text-xs bg-green-600">
+                                <Badge variant="secondary" className="ml-2 text-xs">
                                   Free
                                 </Badge>
                               )}
@@ -816,7 +884,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-primary" />
-                  <h2 className="text-xl font-semibold">Test Your Understanding</h2>
+                  <h2 className="text-xl font-semibold">Test your understanding</h2>
                 </div>
               </div>
               
@@ -843,7 +911,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                         disabled={principles.length === 0}
                         data-testid="button-start-quiz"
                       >
-                        Start Quiz
+                        Start quiz
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     </CardContent>
@@ -921,16 +989,14 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
             )}
           </main>
 
-          <aside className="hidden lg:block w-72 shrink-0">
+          <aside className="hidden lg:block w-60 shrink-0" aria-label="Lesson contents">
             <div className="sticky top-20 space-y-4">
-              <Card className="card-glow border-card-border">
-                <CardHeader>
-                  <CardTitle className="text-base">Table of Contents</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ScrollArea className="h-64">{renderTocNav()}</ScrollArea>
-                </CardContent>
-              </Card>
+              {principles.length > 0 && (
+              <div className="border-l border-border pl-4">
+                <p className="mb-2 text-sm font-medium text-muted-foreground">Contents</p>
+                <div className="max-h-[70vh] overflow-y-auto">{renderTocNav()}</div>
+              </div>
+              )}
             </div>
           </aside>
 
@@ -1014,7 +1080,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
       <Sheet open={isTocOpen} onOpenChange={setIsTocOpen}>
         <SheetContent side="right" className="w-[85vw] max-w-sm">
           <SheetHeader className="mb-4">
-            <SheetTitle>Table of Contents</SheetTitle>
+            <SheetTitle>Contents</SheetTitle>
           </SheetHeader>
           <ScrollArea className="h-[calc(100vh-8rem)]">
             {renderTocNav(() => setIsTocOpen(false))}
