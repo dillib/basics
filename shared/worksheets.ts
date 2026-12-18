@@ -28,6 +28,12 @@ export type WorksheetGroup = (typeof WORKSHEET_GROUPS)[number]["id"];
 export interface Worksheet {
   slug: string;
   group: WorksheetGroup;
+  /**
+   * Last content change (YYYY-MM-DD). Bump it when you edit the worksheet:
+   * it is the sitemap <lastmod>, and a deploy pings IndexNow for worksheets
+   * changed in the last few days (server/indexnow.ts).
+   */
+  updated: string;
   /** <title>, at most 60 characters with the brand. */
   title: string;
   h1: string;
@@ -564,6 +570,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "gcf",
     group: "factors",
+    updated: "2026-12-17",
     title: "GCF Worksheet with Answers (Free, Printable) | BasicsTutor",
     h1: "Greatest Common Factor (GCF) Worksheet",
     description: "Free printable GCF worksheet: 20 greatest common factor problems with an answer key, a worked example and a simple method. Grades 5-7.",
@@ -581,6 +588,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "lcm",
     group: "factors",
+    updated: "2026-12-17",
     title: "LCM Worksheet with Answers (Free, Printable) | BasicsTutor",
     h1: "Least Common Multiple (LCM) Worksheet",
     description: "Free printable LCM worksheet: 20 least common multiple problems, including word problems, with an answer key and a worked example. Grades 5-7.",
@@ -598,6 +606,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "prime-factorization",
     group: "factors",
+    updated: "2026-12-17",
     title: "Prime Factorization Worksheet with Answers | BasicsTutor",
     h1: "Prime Factorization Worksheet",
     description: "Free printable prime factorization worksheet: write 20 numbers as products of primes, with exponents, a factor-tree method and an answer key.",
@@ -615,6 +624,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-ratios",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 Ratios Worksheet with Answers | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Ratios and Unit Rates",
     description: "Free printable grade 6 math worksheet on ratios: simplest form, equivalent ratios, unit rates and word problems. 20 problems with an answer key.",
@@ -632,6 +642,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-fractions-decimals",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 Fractions and Decimals Worksheet | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Fractions and Decimals",
     description: "Free printable grade 6 math worksheet: convert fractions and decimals, add, multiply and divide fractions. 20 problems with an answer key.",
@@ -649,6 +660,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-multiplication",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Multiplication Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Multiplication",
     description: "Free printable grade 3 multiplication worksheet: times-table facts to 10 × 10 plus word problems about equal groups. 20 problems with an answer key.",
@@ -666,6 +678,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-fractions",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Fractions Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Fractions",
     description: "Free printable grade 3 fractions worksheet: name fractions, compare fractions and find how many parts make a whole. 20 problems with an answer key.",
@@ -683,6 +696,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "gcf-word-problems",
     group: "factors",
+    updated: "2026-12-17",
     title: "GCF Word Problems Worksheet with Answers | BasicsTutor",
     h1: "GCF Word Problems Worksheet",
     description: "Free printable GCF word problems worksheet: 20 real-life greatest common factor problems (kits, bouquets, ribbons, tiles) with an answer key PDF.",
@@ -704,6 +718,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "gcf-and-lcm",
     group: "factors",
+    updated: "2026-12-17",
     title: "GCF and LCM Worksheet with Answers (PDF) | BasicsTutor",
     h1: "GCF and LCM Worksheet",
     description: "Free printable GCF and LCM worksheet: find both for 14 number pairs, then decide GCF or LCM in 6 word problems. Answer key included, print or save as PDF.",
@@ -725,6 +740,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "gcf-distributive-property",
     group: "factors",
+    updated: "2026-12-17",
     title: "GCF and Distributive Property Worksheet | BasicsTutor",
     h1: "Grade 6 Worksheet: GCF and the Distributive Property",
     description: "Free printable grade 6 worksheet: use the GCF to rewrite sums like 36 + 8 as 4(9 + 2), and factor expressions like 12x + 18. 20 problems, answer key.",
@@ -746,6 +762,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-percents",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 Percents Worksheet with Answers | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Percents",
     description: "Free printable grade 6 percent worksheet: percent of a number, percents as fractions and decimals, finding the whole and sale discounts. Answer key PDF.",
@@ -763,6 +780,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-order-of-operations",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 Exponents and Order of Operations | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Exponents and Order of Operations",
     description: "Free printable grade 6 worksheet: evaluate exponents and expressions with parentheses, exponents, ×, ÷, + and −. 20 problems with an answer key.",
@@ -780,6 +798,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-one-step-equations",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 One-Step Equations Worksheet | BasicsTutor",
     h1: "Grade 6 Math Worksheet: One-Step Equations",
     description: "Free printable grade 6 one-step equations worksheet: solve 20 equations using addition, subtraction, multiplication and division. Answer key included.",
@@ -797,6 +816,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-6-integers",
     group: "grade-6",
+    updated: "2026-12-17",
     title: "Grade 6 Integers and Absolute Value Worksheet | BasicsTutor",
     h1: "Grade 6 Math Worksheet: Integers and Absolute Value",
     description: "Free printable grade 6 integers worksheet: absolute value, opposites, comparing and ordering negative numbers, temperatures. 20 problems, answer key.",
@@ -814,6 +834,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-division",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Division Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Division",
     description: "Free printable grade 3 division worksheet: division facts within 100 plus sharing word problems. 20 problems with an answer key, print or save as PDF.",
@@ -831,6 +852,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-area-perimeter",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Area and Perimeter Worksheet | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Area and Perimeter",
     description: "Free printable grade 3 area and perimeter worksheet: rectangles, squares and missing sides. 20 problems with an answer key, print or save as PDF.",
@@ -848,6 +870,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-rounding",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Rounding Worksheet with Answers | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Rounding to the Nearest 10 and 100",
     description: "Free printable grade 3 rounding worksheet: round numbers to the nearest ten and the nearest hundred, with word problems. 20 problems, answer key.",
@@ -865,6 +888,7 @@ const ALL_WORKSHEETS: Worksheet[] = [
   {
     slug: "grade-3-addition-subtraction",
     group: "grade-3",
+    updated: "2026-12-17",
     title: "Grade 3 Addition and Subtraction to 1,000 | BasicsTutor",
     h1: "Grade 3 Math Worksheet: Adding and Subtracting to 1,000",
     description: "Free printable grade 3 worksheet: add and subtract three-digit numbers within 1,000, with regrouping and word problems. 20 problems, answer key.",
