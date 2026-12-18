@@ -975,7 +975,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
             <div className="container mx-auto px-4 py-10">
               <div className="max-w-3xl">
                 <h2 id="sources-title" className="text-xl font-semibold mb-1">Sources</h2>
-                <p className="text-sm text-muted-foreground mb-4">This lesson was researched on the web before it was written.</p>
+                <p className="text-sm text-muted-foreground mb-4">Where to check the facts in this lesson.</p>
                 <ol className="space-y-2.5">
                   {sources.map((s, i) => {
                     let host = s.url;

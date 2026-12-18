@@ -749,7 +749,7 @@ export function renderHomeSnapshot(featured: LessonLink[], all: LessonLink[] = f
     </section>
     <section class="mb-8">
       <h2 class="text-xl font-semibold mb-3">How it works</h2>
-      <p>First-principles learning means finding the few facts a topic rests on and rebuilding it from there, so it makes sense instead of being memorized. Every lesson lists its sources, is checked by a separate fact-checking step, and is corrected when readers flag a problem. <a href="/why">Read about the method</a>.</p>
+      <p>First-principles learning means finding the few facts a topic rests on and rebuilding it from there, so it makes sense instead of being memorized. Our most-read lessons list checkable sources, such as free textbooks and government science agencies, and every lesson is checked by a separate fact-checking step and corrected when readers flag a problem. <a href="/why">Read about the method</a>.</p>
     </section>
     <section class="mb-8">
       <h2 class="text-xl font-semibold mb-3">Popular lessons</h2>
@@ -930,7 +930,7 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
     .join("\n\n");
   return `# BasicsTutor
 
-> Free lessons that explain any topic from first principles: the few fundamental truths it rests on, rebuilt step by step, with real-world analogies, practice steps and cited sources. Levels for kids, teens and adults.
+> Free lessons that explain any topic from first principles: the few fundamental truths it rests on, rebuilt step by step, with real-world analogies and practice steps. The most-read lessons, and lessons researched on the web, list their sources. Levels for kids, teens and adults.
 
 - [Topic Library](${baseUrl}/topics): every lesson, grouped by field
 - [The Method](${baseUrl}/why): how BasicsTutor teaches
