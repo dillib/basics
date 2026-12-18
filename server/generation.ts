@@ -1,4 +1,5 @@
 import { notifyIndexNow } from "./indexnow";
+import { canonicalCategory, fieldSlug } from "../client/src/lib/categories";
 import { reviewLesson } from "./safety";
 import { withModeration } from "./moderation";
 import { invalidateLibrary } from "./intake";
@@ -132,8 +133,8 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       topicSlug: newTopic.slug,
     });
     console.log(`[Generation] Job ${jobId} completed -> topic ${newTopic.id}`);
-    // New public lesson: let search engines know now (plus the library it's listed in).
-    if (review.publish) notifyIndexNow([`/topic/${newTopic.slug}`, "/topics"]);
+    // New public lesson: let search engines know now (plus the library and subject hub it's listed in).
+    if (review.publish) notifyIndexNow([`/topic/${newTopic.slug}`, "/topics", `/topics/${fieldSlug(canonicalCategory(newTopic.category))}`]);
     invalidateLibrary();
   } catch (error) {
     console.error(`[Generation] Job ${jobId} failed:`, error);

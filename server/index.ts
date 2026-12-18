@@ -140,6 +140,13 @@ app.use((req, res, next) => {
       // One-time approved lesson fixes (server/content-fixes.ts); no-op once done.
       import("./content-fixes").then((m) => m.scheduleContentFixes()).catch((err) => console.warn("[ContentFixes] not scheduled:", err?.message));
 
+      // IndexNow: announce recently changed worksheet and subject hub pages (server/indexnow.ts).
+      Promise.all([import("./indexnow"), import("./seo"), import("./storage")])
+        .then(([{ scheduleSitePagesAnnouncement }, { indexableHubPaths }, { storage }]) =>
+          scheduleSitePagesAnnouncement(async () =>
+            process.env.DATABASE_URL ? indexableHubPaths((await storage.getPublicTopics()).filter((t) => !t.redirectTo)) : []))
+        .catch((err) => console.warn("[IndexNow] announcement not scheduled:", err?.message));
+
       // Test prep sets expire after 30 days (server/test-prep/store.ts).
       if (process.env.DATABASE_URL) {
         const purge = () => import("./test-prep/store")

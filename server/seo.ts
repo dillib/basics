@@ -693,6 +693,13 @@ export function lessonsByField(lessons: LessonLink[]): Map<string, LessonLink[]>
   return new Map(byField(lessons));
 }
 
+/** Paths of the field hubs worth indexing (sitemap + IndexNow). Pass lessons without redirects. */
+export function indexableHubPaths(lessons: LessonLink[]): string[] {
+  return Array.from(byField(lessons))
+    .filter(([, ts]) => ts.length >= MIN_HUB_LESSONS)
+    .map(([field]) => `/topics/${fieldSlug(field)}`);
+}
+
 /** Crawlable field hub: intro, every lesson in the field, links to the other fields. */
 export function renderFieldSnapshot(field: string, lessons: LessonLink[], all: LessonLink[]): string {
   const intro = FIELD_INTRO[field] ?? FIELD_INTRO.Other;

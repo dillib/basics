@@ -45,8 +45,7 @@ import { registerKidTutorRoutes } from "./kid-tutor/routes";
 import { summaryEmailReady } from "./kid-tutor/summary-email";
 import { testPrepSummary } from "./test-prep/store";
 import { photosLimiter, lessonAskLimiter, deepDiveLimiter, aiLimiter, quickSearchLimiter, formLimiter, tutorLimiter, feedbackLimiter, viewLimiter, clientIp } from "./security";
-import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt, lessonsByField, MIN_HUB_LESSONS } from "./seo";
-import { fieldSlug } from "../client/src/lib/categories";
+import { publicBaseUrl, buildSitemap, buildLlmsTxt, buildLlmsFullTxt, buildRobotsTxt, indexableHubPaths } from "./seo";
 import { WORKSHEETS } from "@shared/worksheets";
 import { INDEXNOW_KEY } from "./indexnow";
 import { computeMonthlyMasteryStats, currentMonthRange } from "./mastery";
@@ -366,11 +365,14 @@ export async function registerRoutes(
       // reports redirecting sitemap URLs as "Page with redirect").
       const topics = (await storage.getPublicTopics()).filter((t) => !t.redirectTo);
       // Printable worksheets (shared/worksheets.ts).
-      entries.push({ loc: `${base}/worksheets` }, ...WORKSHEETS.map((w) => ({ loc: `${base}/worksheets/${w.slug}` })));
+      const worksheetDate = (d: string) => new Date(`${d}T00:00:00Z`);
+      const newestWorksheet = WORKSHEETS.map((w) => w.updated).sort().at(-1);
+      entries.push(
+        { loc: `${base}/worksheets`, lastmod: newestWorksheet ? worksheetDate(newestWorksheet) : null },
+        ...WORKSHEETS.map((w) => ({ loc: `${base}/worksheets/${w.slug}`, lastmod: worksheetDate(w.updated) })),
+      );
       // Field hubs with enough lessons to be worth indexing.
-      for (const [field, lessons] of Array.from(lessonsByField(topics))) {
-        if (lessons.length >= MIN_HUB_LESSONS) entries.push({ loc: `${base}/topics/${fieldSlug(field)}` });
-      }
+      for (const path of indexableHubPaths(topics)) entries.push({ loc: `${base}${path}` });
       for (const t of topics) {
         entries.push({ loc: `${base}/topic/${t.slug}`, lastmod: t.updatedAt || t.createdAt });
       }
