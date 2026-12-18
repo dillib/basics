@@ -18,7 +18,7 @@ export const PRODUCT_FAQ: Record<string, { q: string; a: string }[]> = {
     { q: "What is a first-principles lesson?", a: "It starts from the few basic truths a topic rests on and builds the rest from them, step by step, with analogies and examples. You learn why something works, not just the facts about it." },
     { q: "Can I get a lesson on a topic that isn't in the library?", a: "Yes. Type any topic and BasicsTutor writes a new lesson in about 30 seconds, at a kid, teen or adult level." },
     { q: "Are the lessons free?", a: "Yes. Every lesson in the library is free to read while BasicsTutor is in early access, with a quiz and a printable reference sheet." },
-    { q: "How accurate are the lessons?", a: "Each lesson is researched from cited sources, written with AI, checked by a separate fact-checking step and corrected when readers flag a problem. Sources are listed at the end of each lesson." },
+    { q: "How accurate are the lessons?", a: "Each lesson is written with AI, checked by a separate fact-checking step and corrected when readers flag a problem. Our most-read lessons list checkable sources at the end of the lesson, and we are adding them to more lessons." },
   ],
   "/homework": [
     { q: "Does homework help give me the answer?", a: "No. It works out the problem privately first, then guides you one step at a time with questions and hints that get more specific only when you're stuck, so you can do the next one alone." },

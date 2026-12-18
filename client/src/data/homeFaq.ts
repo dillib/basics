@@ -22,7 +22,7 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do you make sure lessons are accurate?",
-    a: "Each lesson is researched from cited sources, written with AI, checked by a separate fact-checking step, and corrected when readers flag a problem. Sources are listed at the end of every lesson.",
+    a: "Each lesson is written with AI, checked by a separate fact-checking step, and corrected when readers flag a problem. Our most-read lessons list checkable sources, such as free textbooks and government science agencies, at the end of the lesson, and we are adding them to more lessons.",
   },
   {
     q: "Is it safe for kids?",
