@@ -2,6 +2,21 @@
 
 Guidance for any AI agent working in this repo. The same Software Factory rules are in CLAUDE.md.
 
+## Long-term goal
+
+BasicsTutor aims to be the world's leading AI tutoring platform for the next 25 years. Full text: [docs/VISION.md](docs/VISION.md). If a task conflicts with it, stop and flag it.
+
+Six rules every change should respect:
+
+1. **Durable architecture.** Boring, well-known parts. Every outside service sits behind one module with an off switch and a fallback.
+2. **No load-bearing dying API.** AI calls go through `server/llm.ts` by task, never straight to one vendor. Every task has a fallback.
+3. **Own the curriculum, data and learner model.** Content and learner history live in our database. Changing AI providers never loses either.
+4. **Trust and safety.** Many learners are children. Lessons pass the publish gate, show checkable sources, and are checked by a different model family than the writer when possible.
+5. **Measurable learning outcomes.** Name the learning outcome a change moves and how it is measured.
+6. **SEO/AEO distribution.** Public pages stay server-rendered, cached, in the sitemap, available as markdown, answer-first and cited.
+
+Every proposal also states which of these it serves.
+
 ## Software Factory
 
 How changes to BasicsTutor get built, reviewed, shipped and measured. Plain rules, kept small on purpose.
@@ -64,6 +79,7 @@ The reviewer answers each line in the PR review:
 - [ ] **SEO/AEO impact:** could this change canonicals, robots, sitemap, noindex, redirects, page content crawlers see, structured data, llms/markdown output or caching? Is the effect good?
 - [ ] **Auth/billing risk:** does it touch login, sessions, Stripe, pricing, signup, the database schema or secrets? If yes, it is high risk.
 - [ ] **Rollback:** is there a clear way to undo it (revert commit, env flag, Admin toggle)? Is it written in the PR?
+- [ ] **Long-term fit:** does it add an outside service or AI vendor without an off switch and fallback? Does content or learner data stay in our own database? Does it state which principle in docs/VISION.md it serves?
 
 ### Factory log format
 

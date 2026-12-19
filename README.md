@@ -2,6 +2,8 @@
 
 AI-powered educational platform that breaks down complex topics into fundamental first principles using Google's Gemini AI.
 
+Long-term goal and principles: [docs/VISION.md](docs/VISION.md).
+
 ## 🌟 Features
 
 - **AI-Generated Learning Content** - Comprehensive topic breakdowns with principles, explanations, and analogies
