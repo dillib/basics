@@ -13,15 +13,16 @@ If a plan, PR or prompt conflicts with this file, this file wins, or the conflic
 Boring, well-known parts that will still run in ten years: TypeScript, Postgres, plain HTML pages, markdown. Every outside service sits behind one small module with an off switch, so it can be replaced without touching the rest.
 
 - **Rule:** a new outside dependency needs a reason, an owner module, an env off switch and a fallback, written in the PR.
-- **Where we stand:** stack is React/Vite, Express, Neon Postgres + Drizzle, Render behind Cloudflare. Kill switches already used: `MERCURY_DISABLED`, `LESSON_SUMMARIES`, `LESSON_SOURCES`, `CONTENT_FIXES`, `INDEXNOW_DISABLED`.
+- **Where we stand:** stack is React/Vite, Express, Neon Postgres + Drizzle, Render behind Cloudflare. Kill switches already used: `LESSON_SUMMARIES`, `LESSON_SOURCES`, `CONTENT_FIXES`, `INDEXNOW_DISABLED`.
 
 ### 2. No load-bearing dying API
 
-No single AI company is ever load-bearing. Every AI call goes through one provider-neutral layer that names a task, not a company, and every task has at least one fallback.
+No single AI company should be load-bearing. Every AI call goes through one provider-neutral layer that names a task, not a company, so a provider can be added, swapped or dropped in one file.
 
-- **Rule:** new AI calls go through `server/llm.ts` (task routes + fallback chain). No direct vendor SDK calls in feature code.
+- **Rule:** new AI calls go through `server/llm.ts` (task routes, where a second provider is a one-line fallback). No direct vendor SDK calls in feature code.
 - **Rule:** once a month, check the deprecation pages of every provider we use and log it in the factory log.
-- **Where we stand:** small tasks route through `server/llm.ts`. Inception (Mercury) shuts down Dec 28, 2026 and is being removed; Gemini is already the fallback. Gap: long lesson writing, validation and quizzes in `server/ai.ts` call Gemini 2.5 Flash directly with no second provider. Other providers: Perplexity (research and sources, `server/research.ts`), TypeSafe Jev (safety decisions, optional), Anthropic (concept animations, optional).
+- **Where we stand:** small tasks route through `server/llm.ts`. Other providers: Perplexity (research and sources, `server/research.ts`), TypeSafe Jev (safety decisions, optional), Anthropic (concept animations, optional).
+- **Known exception (accepted Dec 2026):** Gemini 2.5 Flash is the only text model. Every task in `server/llm.ts` has one provider and no fallback, and long lesson writing, validation and quizzes in `server/ai.ts` call Gemini directly. A Gemini outage or retirement would stop lesson writing and these tasks. Closing this gap (a second provider for the most important tasks, and moving `server/ai.ts` into `server/llm.ts`) is a queued proposal. Until then, the monthly deprecation check watches Gemini closely.
 
 ### 3. We own the curriculum, the data and the learner model
 
@@ -36,7 +37,7 @@ The value lives in what we store, not in the model that drafted it.
 Many learners are children. Trust is the moat and one bad lesson can cost years.
 
 - **Rule:** every lesson passes the publish gate before it is listed (word lists that need no AI, kid suitability, accuracy check). Failing lessons are held, never silently shown.
-- **Rule:** the accuracy check runs on a different model family than the writer when possible, the same "no one grades its own work" rule the Software Factory uses for code.
+- **Rule:** the accuracy check runs on a different model family than the writer when possible, the same "no one grades its own work" rule the Software Factory uses for code. Today both are Gemini (part of the known exception under principle 2).
 - **Rule:** lessons show checkable sources. We never claim a source we did not check.
 - **Rule:** collect the least data that works. No third-party trackers. Auth, billing, signup and learner data changes are high risk and need Pranav's approval.
 
