@@ -10,7 +10,7 @@ import type { PrepConcept, PrepKey, PrepQuestion } from '@shared/test-prep';
 
 const answer = (data: unknown) => async (_t: unknown, _r: unknown, parse: (v: unknown) => unknown) => {
   const parsed = parse(data);
-  return parsed == null ? null : { data: parsed, provider: 'mercury', ms: 1 };
+  return parsed == null ? null : { data: parsed, provider: 'gemini', ms: 1 };
 };
 
 const numericQ: PrepQuestion = { id: 'q1', n: 1, stem: 'Write 3/4 as a decimal.', type: 'numeric', options: [] };

@@ -57,7 +57,6 @@ ${questions.map((q) => `${q.id}: ${q.stem}${q.options.length ? ` (options: ${q.o
     schema: SCHEMA,
     maxTokens: 800,
     temperature: 0.2,
-    effort: "low",
     timeoutMs: 15_000,
   }, (v) => {
     const raw = (v as { concepts?: unknown })?.concepts;

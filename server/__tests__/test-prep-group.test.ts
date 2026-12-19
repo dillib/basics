@@ -43,7 +43,7 @@ describe('groupConcepts', () => {
   it('links a concept to a matching lesson', async () => {
     generateJSON.mockImplementation(async (_t: unknown, _r: unknown, parse: (v: unknown) => unknown) => ({
       data: parse({ concepts: [{ title: 'Ratios', questionIds: ['q1', 'q2'] }, { title: 'Percent change', questionIds: ['q3', 'q4'] }] }),
-      provider: 'mercury', ms: 1,
+      provider: 'gemini', ms: 1,
     }));
     findExistingLesson.mockImplementation(async (title: string) => (title === 'Ratios' ? { slug: 'how-ratios-work-teens', title: 'How Ratios Work' } : null));
     const out = await groupConcepts(qs, 'teen');

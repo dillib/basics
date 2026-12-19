@@ -19,7 +19,7 @@ export interface Moderation {
   checkedWithJev: boolean;
   checkedAt: string;
   reviewedAt?: string;
-  /** Mercury's accuracy check (server/safety.ts), incl. minor issues that didn't hold it. */
+  /** The accuracy check (server/safety.ts), incl. minor issues that didn't hold it. */
   sourceCheck?: LessonReview["sourceCheck"];
 }
 
