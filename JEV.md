@@ -98,19 +98,21 @@ field, then the lesson).
 ## Model routing (server/llm.ts)
 
 Jev decides; it never writes. Short structured writing jobs go through
-`generateJSON(task, …)`, which tries each provider in the task's route and
-falls back on error, timeout or an answer that fails validation:
+`generateJSON(task, …)` (server/llm.ts), which tries each provider in the
+task's route and falls back on error, timeout or an answer that fails
+validation. Every route is Gemini today (Inception Mercury was removed before
+its API shut down on Dec 28, 2026); a new provider is one adapter there:
 
 | Task | Route | Why |
 |---|---|---|
-| `clarify` (follow-up options) | Mercury → Gemini Flash | Diffusion model, answers in well under a second |
-| `quick_preview` (search preview) | Mercury → Gemini Flash | Same |
+| `clarify` (follow-up options) | Gemini Flash, thinking off | Fast, strict JSON schema |
+| `quick_preview` (search preview) | Gemini Flash, thinking off | Same |
 | Web research | Jev decides, then Perplexity (server/research.ts) | Only recent/changing and health/money subjects; stable ones skip it |
-| Accuracy check before publishing | Mercury → Gemini (server/safety.ts) | Different company than the writer; against the research, else established knowledge; a major issue holds the lesson |
+| Accuracy check before publishing | Gemini Flash (server/safety.ts) | A separate check against the research, else established knowledge; a major issue holds the lesson |
 | Lesson writing, first fact-check, quiz, tutor | Gemini Flash (server/ai.ts) | Quality-tested; unchanged |
 | Concept animations | Claude, Gemini past the hard limit (server/visuals.ts) | Best visuals |
 | Test prep: read pasted questions and images, write cards/hints/practice | Gemini Flash (server/test-prep) | Reads images; strict safety for pasted images |
-| Test prep: group by concept, check answer keys, grade short answers | Mercury → Gemini (server/test-prep) | Fast; a different model checks the keys Gemini wrote |
+| Test prep: group by concept, check answer keys, grade short answers | Gemini Flash (server/test-prep) | A separate call solves each question again to check the keys |
 
 Jev's research routing (`research_route`): a `choice` between stable,
 current and advice. Research is skipped only for "stable" at high confidence

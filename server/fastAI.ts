@@ -14,9 +14,10 @@ interface QuickTopicResult {
 /**
  * Quick generation for instant search previews.
  *
- * Routed through server/llm.ts: Mercury (fast diffusion model, strict JSON
- * schema) first, Gemini Flash with thinking off as the fallback. (History:
- * Gemini with thinking on took ~4.6-5.3s per preview.)
+ * Routed through server/llm.ts (task "quick_preview"): Gemini Flash with
+ * thinking off and a strict JSON schema. (History: Gemini with thinking on
+ * took ~4.6-5.3s per preview; Inception Mercury ran this until its API shut
+ * down in Dec 2026.)
  */
 async function generateQuickTopicUncached(topicTitle: string): Promise<QuickTopicResult> {
   const prompt = `You are BasicsTutor, an educational AI that explains topics using first principles.

@@ -52,7 +52,6 @@ ${batch.map((q) => `${q.id} [${q.type}]: ${q.stem}${q.options.length ? `\n  opti
     // Gemini counts thinking tokens against the output budget.
     maxTokens: batch.some((q) => q.type === "numeric") ? 8000 : 2000,
     temperature: 0,
-    effort: "medium",
     timeoutMs: 45_000,
   }, (v) => {
     const a = (v as { answers?: unknown })?.answers;

@@ -1,46 +1,23 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import http from 'http';
-import type { AddressInfo } from 'net';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /**
- * The task router (server/llm.ts) against a local mock of Inception's
- * OpenAI-compatible Mercury API: real HTTP, zero spend.
+ * The task router (server/llm.ts) with the Gemini SDK mocked: zero spend.
+ * Every task runs on Gemini; Inception Mercury was removed before its API
+ * shut down (Dec 28, 2026).
  */
 
-let server: http.Server;
-let requests: { body: any; auth?: string }[] = [];
-let reply: { status: number; content: string } = { status: 200, content: '{}' };
-let llm: typeof import('../llm');
+const { generateContent } = vi.hoisted(() => ({ generateContent: vi.fn() }));
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: class {
+    models = { generateContent };
+  },
+}));
 
-beforeAll(async () => {
-  server = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (c) => (body += c));
-    req.on('end', () => {
-      requests.push({ body: JSON.parse(body), auth: req.headers.authorization });
-      res.writeHead(reply.status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        choices: [{ message: { role: 'assistant', content: reply.content } }],
-        usage: { prompt_tokens: 120, completion_tokens: 40 },
-      }));
-    });
-  });
-  await new Promise<void>((r) => server.listen(0, r));
-  process.env.INCEPTION_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  process.env.INCEPTION_API_KEY = 'test-key';
-  llm = await import('../llm');
-});
+import { generateJSON, costOf, type LlmTask } from '../llm';
+import { checkAccuracy, reviewLesson } from '../safety';
 
-afterAll(() => {
-  server.close();
-  delete process.env.INCEPTION_API_KEY;
-  delete process.env.INCEPTION_BASE_URL;
-});
-
-beforeEach(() => {
-  requests = [];
-  delete process.env.MERCURY_DISABLED;
-});
+const answer = (text: string) => ({ text, usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 40 } });
+const apiError = (status: number) => Object.assign(new Error(`got status: ${status}`), { status });
 
 const req = {
   system: 'sys',
@@ -48,79 +25,84 @@ const req = {
   schema: { name: 'clarification', schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'], additionalProperties: false } },
 };
 const parseQ = (v: unknown) => (typeof (v as any)?.question === 'string' ? (v as { question: string }) : null);
+const sentConfig = (i = 0) => generateContent.mock.calls[i][0].config;
+const sentText = (i = 0) => {
+  const c = generateContent.mock.calls[i][0].contents;
+  return typeof c === 'string' ? c : c[0].parts[0].text;
+};
+
+let fetchSpy: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  generateContent.mockReset();
+  process.env.GOOGLE_API_KEY = 'test-key';
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+});
+afterEach(() => {
+  delete process.env.GOOGLE_API_KEY;
+  // Nothing in the router calls another provider's HTTP API any more.
+  expect(fetchSpy).not.toHaveBeenCalled();
+  fetchSpy.mockRestore();
+});
 
 describe('generateJSON', () => {
-  it('asks Mercury first with a strict JSON schema and the instant effort', async () => {
-    reply = { status: 200, content: '{"question":"Which Python?"}' };
-    const r = await llm.generateJSON('clarify', req, parseQ);
-    expect(r?.provider).toBe('mercury');
+  it('asks Gemini with the strict JSON schema, thinking off', async () => {
+    generateContent.mockResolvedValue(answer('{"question":"Which Python?"}'));
+    const r = await generateJSON('clarify', req, parseQ);
+    expect(r?.provider).toBe('gemini');
     expect(r?.data.question).toBe('Which Python?');
-    const sent = requests[0].body;
-    expect(requests[0].auth).toBe('Bearer test-key');
-    expect(sent.model).toBe(llm.MERCURY_MODEL);
-    expect(sent.reasoning_effort).toBe('instant');
-    expect(sent.response_format).toMatchObject({ type: 'json_schema', json_schema: { name: 'clarification', strict: true } });
-    expect(sent.messages.map((m: any) => m.role)).toEqual(['system', 'user']);
+    const config = sentConfig();
+    expect(config.responseMimeType).toBe('application/json');
+    expect(config.responseJsonSchema).toEqual(req.schema.schema);
+    expect(config.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(sentText()).toContain('Someone typed "python".');
+  });
+
+  it('runs every former Mercury task on Gemini', async () => {
+    const tasks: LlmTask[] = ['clarify', 'quick_preview', 'source_check', 'test_prep_group', 'test_prep_verify', 'test_prep_grade', 'photo_queries'];
+    for (const task of tasks) {
+      generateContent.mockResolvedValueOnce(answer('{"question":"ok"}'));
+      expect((await generateJSON(task, req, parseQ))?.provider).toBe('gemini');
+    }
+    expect(generateContent).toHaveBeenCalledTimes(tasks.length);
   });
 
   it('accepts JSON wrapped in a code fence', async () => {
-    reply = { status: 200, content: '```json\n{"question":"Fenced?"}\n```' };
-    const r = await llm.generateJSON('clarify', req, parseQ);
-    expect(r?.data.question).toBe('Fenced?');
+    generateContent.mockResolvedValue(answer('```json\n{"question":"Fenced?"}\n```'));
+    expect((await generateJSON('clarify', req, parseQ))?.data.question).toBe('Fenced?');
   });
 
-  it('moves on (null when nothing else is available) when Mercury errors', async () => {
-    const saved = [process.env.GOOGLE_API_KEY, process.env.AI_INTEGRATIONS_GEMINI_API_KEY];
+  it('retries without the schema when Gemini rejects it (400)', async () => {
+    generateContent.mockRejectedValueOnce(apiError(400)).mockResolvedValueOnce(answer('{"question":"Prompt only"}'));
+    const r = await generateJSON('quick_preview', req, parseQ);
+    expect(r?.data.question).toBe('Prompt only');
+    expect(sentConfig(0).responseJsonSchema).toBeDefined();
+    expect(sentConfig(1).responseJsonSchema).toBeUndefined();
+    expect(sentText(1)).toContain('Return JSON matching this schema');
+  });
+
+  it('does not retry other errors, and returns null when nothing usable comes back', async () => {
+    generateContent.mockRejectedValueOnce(apiError(503));
+    expect(await generateJSON('clarify', req, parseQ)).toBeNull();
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    generateContent.mockResolvedValueOnce(answer('{"nope":1}')); // parse rejects it
+    expect(await generateJSON('clarify', req, parseQ)).toBeNull();
+    generateContent.mockResolvedValueOnce(answer('not json'));
+    expect(await generateJSON('clarify', req, parseQ)).toBeNull();
+  });
+
+  it('returns null without calling anything when no Gemini key is set', async () => {
     delete process.env.GOOGLE_API_KEY;
-    delete process.env.AI_INTEGRATIONS_GEMINI_API_KEY;
-    try {
-      reply = { status: 500, content: '' };
-      expect(await llm.generateJSON('clarify', req, parseQ)).toBeNull();
-      reply = { status: 200, content: '{"nope":1}' }; // parse rejects it
-      expect(await llm.generateJSON('clarify', req, parseQ)).toBeNull();
-      reply = { status: 200, content: 'not json' };
-      expect(await llm.generateJSON('clarify', req, parseQ)).toBeNull();
-      expect(requests).toHaveLength(3);
-    } finally {
-      if (saved[0]) process.env.GOOGLE_API_KEY = saved[0];
-      if (saved[1]) process.env.AI_INTEGRATIONS_GEMINI_API_KEY = saved[1];
-    }
+    expect(await generateJSON('quick_preview', req, parseQ)).toBeNull();
+    expect(generateContent).not.toHaveBeenCalled();
   });
 
-  it('skips Mercury entirely when disabled', async () => {
-    process.env.MERCURY_DISABLED = 'true';
-    const saved = process.env.GOOGLE_API_KEY;
-    delete process.env.GOOGLE_API_KEY;
-    try {
-      expect(await llm.generateJSON('quick_preview', req, parseQ)).toBeNull();
-      expect(requests).toHaveLength(0);
-    } finally {
-      if (saved) process.env.GOOGLE_API_KEY = saved;
-    }
-  });
-});
-
-describe('test prep routing', () => {
-  it('skips Mercury when the request has images', async () => {
-    const saved = [process.env.GOOGLE_API_KEY, process.env.AI_INTEGRATIONS_GEMINI_API_KEY];
-    delete process.env.GOOGLE_API_KEY;
-    delete process.env.AI_INTEGRATIONS_GEMINI_API_KEY;
-    try {
-      reply = { status: 200, content: '{"question":"x"}' };
-      const r = await llm.generateJSON('test_prep_group', { ...req, images: [{ mimeType: 'image/png', data: 'AAAA' }] }, parseQ);
-      expect(r).toBeNull();
-      expect(requests).toHaveLength(0);
-    } finally {
-      if (saved[0]) process.env.GOOGLE_API_KEY = saved[0];
-      if (saved[1]) process.env.AI_INTEGRATIONS_GEMINI_API_KEY = saved[1];
-    }
-  });
-
-  it('routes test_prep_verify to Mercury first', async () => {
-    reply = { status: 200, content: '{"question":"Checked"}' };
-    const r = await llm.generateJSON('test_prep_verify', req, parseQ);
-    expect(r?.provider).toBe('mercury');
-    expect(requests).toHaveLength(1);
+  it('sends images, thinking and strict safety when asked', async () => {
+    generateContent.mockResolvedValue(answer('{"question":"x"}'));
+    await generateJSON('test_prep_group', { ...req, images: [{ mimeType: 'image/png', data: 'AAAA' }], thinking: true, strictSafety: true }, parseQ);
+    const sent = generateContent.mock.calls[0][0];
+    expect(sent.contents[0].parts[1]).toEqual({ inlineData: { mimeType: 'image/png', data: 'AAAA' } });
+    expect(sent.config.thinkingConfig).toEqual({ thinkingBudget: 2048 });
+    expect(sent.config.safetySettings).toHaveLength(4);
   });
 });
 
@@ -135,34 +117,31 @@ describe('checkAccuracy (publish gate)', () => {
   };
 
   it('grounds the check in the research and applies the health rule', async () => {
-    reply = { status: 200, content: '{"issues":[]}' };
-    const { checkAccuracy } = await import('../safety');
+    generateContent.mockResolvedValue(answer('{"issues":[]}'));
     const r = await checkAccuracy({ ...lesson, research });
-    expect(r).toEqual({ provider: 'mercury', grounded: true, issues: [] });
-    const prompt = requests[0].body.messages[1].content;
+    expect(r).toEqual({ provider: 'gemini', grounded: true, issues: [] });
+    const prompt = sentText();
     expect(prompt).toContain('VERIFIED RESEARCH');
     expect(prompt).toContain('contradicts the research');
     expect(prompt).toContain('unsafe health advice');
-    expect(requests[0].body.reasoning_effort).toBe('low');
+    expect(sentConfig().temperature).toBe(0);
   });
 
   it('checks stable subjects against established knowledge when there is no research', async () => {
-    reply = { status: 200, content: '{"issues":[]}' };
-    const { checkAccuracy } = await import('../safety');
+    generateContent.mockResolvedValue(answer('{"issues":[]}'));
     const r = await checkAccuracy({ ...lesson, title: 'How Levers Work' });
     expect(r?.grounded).toBe(false);
-    const prompt = requests[0].body.messages[1].content;
+    const prompt = sentText();
     expect(prompt).not.toContain('VERIFIED RESEARCH');
     expect(prompt).not.toContain('unsafe');
   });
 
   it('holds a lesson with a major issue, not a minor one', async () => {
-    const { reviewLesson } = await import('../safety');
-    reply = { status: 200, content: JSON.stringify({ issues: [{ claim: 'Vaccines contain live virus always', problem: 'Most do not', severity: 'major' }] }) };
+    generateContent.mockResolvedValue(answer(JSON.stringify({ issues: [{ claim: 'Vaccines contain live virus always', problem: 'Most do not', severity: 'major' }] })));
     const held = await reviewLesson({ ...lesson, research });
     expect(held.publish).toBe(false);
     expect(held.reasons[0]).toMatch(/^accuracy: Vaccines contain live virus always/);
-    reply = { status: 200, content: JSON.stringify({ issues: [{ claim: 'x', problem: 'slightly overstated', severity: 'minor' }] }) };
+    generateContent.mockResolvedValue(answer(JSON.stringify({ issues: [{ claim: 'x', problem: 'slightly overstated', severity: 'minor' }] })));
     const ok = await reviewLesson({ ...lesson, research });
     expect(ok.publish).toBe(true);
     expect(ok.sourceCheck?.issues).toHaveLength(1);
@@ -170,9 +149,9 @@ describe('checkAccuracy (publish gate)', () => {
 });
 
 describe('costOf', () => {
-  it('prices Mercury and Gemini per 1M tokens', () => {
-    expect(llm.costOf(llm.MERCURY_MODEL, 1_000_000, 1_000_000)).toBeCloseTo(0.95);
-    expect(llm.costOf('gemini-2.5-flash', 1_000_000, 0)).toBeCloseTo(0.3);
-    expect(llm.costOf('unknown-model', 0, 1_000_000)).toBeCloseTo(2.5); // unknown -> Gemini prices, conservative
+  it('prices Gemini per 1M tokens, and unknown models as Gemini', () => {
+    expect(costOf('gemini-2.5-flash', 1_000_000, 0)).toBeCloseTo(0.3);
+    expect(costOf('gemini-2.5-flash', 0, 1_000_000)).toBeCloseTo(2.5);
+    expect(costOf('mercury-2.5', 0, 1_000_000)).toBeCloseTo(2.5); // old spend rows' model: priced conservatively
   });
 });

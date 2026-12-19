@@ -42,13 +42,6 @@ PERPLEXITY_API_KEY=your_perplexity_api_key
 TYPESAFE_API_KEY=your_typesafe_api_key
 # JEV_DISABLED=true   # kill switch without removing the key
 
-## Fast model for short JSON jobs (Inception Mercury) -- optional
-# Key from: https://platform.inceptionlabs.ai  (see server/llm.ts). Writes the
-# search follow-up options and the instant preview; Gemini is the fallback.
-INCEPTION_API_KEY=your_inception_api_key
-# INCEPTION_MODEL=mercury-2.5
-# MERCURY_DISABLED=true   # kill switch without removing the key
-
 ## AI spend (server/ai-spend.ts)
 # Readers never notice the budget: at 80%/100% you get an email (REPORT_EMAIL,
 # else the first ADMIN_EMAILS; needs RESEND_API_KEY) and background jobs pause.

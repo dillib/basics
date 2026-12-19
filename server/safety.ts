@@ -15,10 +15,10 @@ import { formatResearchForPrompt, type ResearchBrief } from "./research";
  *      prompts (server/ai.ts), stricter Gemini safety filters for Kids/Teens.
  *   3. Publish gate (reviewLesson)  -- before a lesson is listed: adult /
  *      graphic / crude / dangerous content, kid suitability, fact-check score.
- *      Accuracy check (checkAccuracy): Mercury, a different company's model
- *      than the writer, checks the lesson against its web research when it
- *      has some (Perplexity), else against well-established knowledge, and
- *      flags false claims and unsafe health/money advice.
+ *      Accuracy check (checkAccuracy): a second, separate model call (task
+ *      "source_check" in server/llm.ts) checks the lesson against its web
+ *      research when it has some (Perplexity), else against well-established
+ *      knowledge, and flags false claims and unsafe health/money advice.
  *      Failing lessons are HELD (unlisted + noindex, still reachable by the
  *      person who asked) for review in Admin -> Feedback, never silently shown.
  *
@@ -122,7 +122,8 @@ export interface LessonReview {
   lint: LintResult;
   checkedWithJev: boolean;
   /** Accuracy check result; absent when no model answered. */
-  sourceCheck?: { provider: Provider; grounded: boolean; issues: SourceIssue[] };
+  /** "mercury" only on lessons checked before Dec 2026, when Inception Mercury ran this check. */
+  sourceCheck?: { provider: Provider | "mercury"; grounded: boolean; issues: SourceIssue[] };
 }
 
 export interface SourceIssue {
@@ -199,7 +200,6 @@ Return {"issues": []} if there are none.`,
     schema: ACCURACY_SCHEMA,
     maxTokens: 1200,
     temperature: 0,
-    effort: "low",
     timeoutMs: 30_000,
   }, parseIssues);
   return result ? { provider: result.provider, grounded: !!l.research, issues: result.data } : null;
