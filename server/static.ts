@@ -18,7 +18,7 @@ import {
 
 // The library/home snapshots list every public lesson; cache the list briefly
 // so crawls don't hit the database on every page view.
-let lessonCache: { at: number; lessons: LessonLink[]; featured: LessonLink[] } | null = null;
+let lessonCache: { at: number; lessons: LessonLink[]; featured: LessonLink[]; trending: LessonLink[] } | null = null;
 async function publicLessons() {
   if (lessonCache && Date.now() - lessonCache.at < 5 * 60_000) return lessonCache;
   // Featured = the hand-picked sample lessons the React home page shows
@@ -31,7 +31,9 @@ async function publicLessons() {
   // Merged lessons only 301 to their target: don't link them.
   const lessons = all.filter((t) => !t.redirectTo).map(link);
   const featured = pickFeatured(samples, trending).map(link);
-  lessonCache = { at: Date.now(), lessons, featured };
+  // Today's trending batch, as the React /topics page shows it (#trending).
+  const trendingLinks = trending.filter((t) => !t.redirectTo).map(link);
+  lessonCache = { at: Date.now(), lessons, featured, trending: trendingLinks };
   return lessonCache;
 }
 
@@ -160,7 +162,7 @@ export function serveStatic(app: Express) {
       const pageMeta = buildPageMeta(pathname, base);
       if (pageMeta) {
         let body = injectMeta(indexHtml, pageMeta);
-        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons).replace("\n  </main>", `\n${renderProductExtras("/topics")}\n  </main>`));
+        if (pathname === "/topics") body = injectContent(body, renderLibrarySnapshot((await publicLessons()).lessons, (await publicLessons()).trending).replace("\n  </main>", `\n${renderProductExtras("/topics")}\n  </main>`));
         if (pathname === "/") body = injectContent(body, renderHomeSnapshot((await publicLessons()).featured, (await publicLessons()).lessons));
         const staticSnapshot = ({ "/about": renderAboutSnapshot, "/help": renderHelpSnapshot, "/why": renderWhySnapshot, "/contact": renderContactSnapshot, "/test-prep": renderTestPrepSnapshot, "/tutor": renderTutorSnapshot, "/homework": renderHomeworkSnapshot } as Record<string, () => string>)[pathname];
         if (staticSnapshot) {

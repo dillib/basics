@@ -10,7 +10,6 @@
   "components/ReviewPanel.tsx": 24,
   "components/SimpleModeView.tsx": 7,
   "components/TopicLearningPage.tsx": 6,
-  "components/TrendingTopics.tsx": 6,
   "components/UpgradeModal.tsx": 8,
   "components/admin/AdminTraffic.tsx": 4,
   "components/test-prep/QuestionCard.tsx": 6,

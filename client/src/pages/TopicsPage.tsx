@@ -16,6 +16,7 @@ import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import GenerationProgress from "@/components/GenerationProgress";
 import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
+import TrendingTopics from "@/components/TrendingTopics";
 import TopicCover, { CategoryBadge } from "@/components/TopicCover";
 import { LEVELS, LEVEL_LABELS, LEVEL_HINTS, type Level } from "@shared/levels";
 import { LEVEL_POINT } from "@/lib/levelColors";
@@ -48,9 +49,10 @@ export default function TopicsPage() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [genLevel, setGenLevel] = useState<Level>('adult');
 
-  // Scroll to top when page loads
+  // Scroll to top when page loads, unless a link asked for a section
+  // (/topics#trending from the home page): that section scrolls itself.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) window.scrollTo(0, 0);
   }, []);
 
   const { data: user } = useQuery<User>({
@@ -292,6 +294,10 @@ export default function TopicsPage() {
             />
           </div>
         </div>
+
+        {/* Today's trending lessons (moved here from the home page). Only on
+            the main library, and out of the way while searching. */}
+        {!hubField && !searchQuery && <TrendingTopics />}
 
         <div className="mb-6">
           <p className="text-sm font-medium text-muted-foreground mb-3">Filter by Source</p>

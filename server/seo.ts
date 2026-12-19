@@ -607,8 +607,19 @@ function byField(lessons: LessonLink[]): [string, LessonLink[]][] {
   return CANONICAL_ORDER.filter((f) => groups.has(f)).map((f) => [f, groups.get(f)!.sort((a, b) => a.title.localeCompare(b.title))]);
 }
 
-/** Crawlable Topic Library: every public lesson, linked, grouped by field. */
-export function renderLibrarySnapshot(lessons: LessonLink[]): string {
+/**
+ * Crawlable Topic Library: today's trending lessons (the section the React
+ * page shows at /topics#trending), then every public lesson, linked, grouped
+ * by field.
+ */
+export function renderLibrarySnapshot(lessons: LessonLink[], trending: LessonLink[] = []): string {
+  const trendingSection = trending.length
+    ? `    <section id="trending" class="mb-8">
+      <h2 class="text-xl font-semibold mb-2">Trending today</h2>
+      <p class="mb-2">What the world is searching for, explained.</p>
+      <ul class="list-disc pl-5 space-y-1">${trending.map((t) => `<li>${lessonAnchor(t)}</li>`).join("")}</ul>
+    </section>\n`
+    : "";
   const groups = byField(lessons)
     .map(([field, ts]) => `    <section class="mb-8">
       <h2 class="text-xl font-semibold mb-2"><a href="/topics/${fieldSlug(field)}">${escapeHtml(field)}</a></h2>
@@ -618,7 +629,7 @@ export function renderLibrarySnapshot(lessons: LessonLink[]): string {
   return `<main class="container mx-auto px-6 py-12">
     <h1 class="text-3xl sm:text-4xl font-bold mb-3">Topic Library</h1>
     <p class="text-lg text-muted-foreground mb-8">${lessons.length} lessons, each explained from first principles.</p>
-${groups}
+${trendingSection}${groups}
   </main>`;
 }
 
@@ -737,7 +748,7 @@ export function renderHomeSnapshot(featured: LessonLink[], all: LessonLink[] = f
   <div class="container mx-auto px-6 py-12">
     <h1 class="text-4xl font-bold mb-4">Understand anything, explained from first principles</h1>
     <p class="text-lg text-muted-foreground mb-8">Type any topic and BasicsTutor breaks it down to the few truths it rests on, then rebuilds it step by step until it clicks, with quizzes and printable reference sheets. Free while it's early.</p>
-    <nav class="mb-8"><a href="/topics">Browse the Topic Library</a> · <a href="/why">The Method</a> · <a href="/help">Help</a></nav>
+    <nav class="mb-8"><a href="/topics">Browse the Topic Library</a> · <a href="/topics#trending">Trending today</a> · <a href="/why">The Method</a> · <a href="/help">Help</a></nav>
     <section class="mb-8">
       <h2 class="text-xl font-semibold mb-3">Four ways to learn, all free</h2>
       <ul class="list-disc pl-5 space-y-2">

@@ -1,21 +1,14 @@
+import { useEffect } from "react";
 import { cleanLessonTitle } from "@shared/lessonTitle";
-import { motion } from "framer-motion";
-import { Badge } from "@/components/ui/badge";
-import { Flame, Clock } from "lucide-react";
+import { ArrowRight, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { Topic } from "@shared/schema";
 import { Link } from "wouter";
-import TopicCover, { CategoryBadge } from "./TopicCover";
+import TopicCover from "./TopicCover";
+import { MetaLine } from "@/components/ui/meta-line";
 
-const difficultyColors = {
-  beginner: "text-emerald-600 dark:text-emerald-400",
-  intermediate: "text-amber-600 dark:text-amber-400",
-  advanced: "text-rose-600 dark:text-rose-400",
-};
-
-interface TrendingTopicsProps {
-  onTopicClick?: (topicSlug: string) => void;
-}
+/** Anchor the home page's "Trending today" link points at (/topics#trending). */
+export const TRENDING_ANCHOR = "trending";
 
 const formatTime = (minutes: number | null) => {
   if (!minutes) return "30 min";
@@ -25,87 +18,80 @@ const formatTime = (minutes: number | null) => {
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
+function useTrending() {
+  return useQuery<Topic[]>({ queryKey: ["/api/topics/trending"] });
+}
+
 /**
- * Refreshed daily from real search trends (see server/refresh-trending-topics.ts).
- * Bonus content, not core value prop — hides entirely rather than showing an
- * empty state, since it's normal for there to be nothing here before the
- * first scheduled run.
+ * Today's trending lessons, on the Topics page. Refreshed daily from real
+ * search trends (server/refresh-trending-topics.ts). Bonus content, so it
+ * hides entirely when there is nothing trending yet.
  */
-export default function TrendingTopics({ onTopicClick }: TrendingTopicsProps) {
-  const { data: trendingTopics = [] } = useQuery<Topic[]>({
-    queryKey: ['/api/topics/trending'],
-  });
+export default function TrendingTopics() {
+  const { data: trendingTopics = [] } = useTrending();
+
+  // /topics#trending (from the home page): the page scrolls to the top on
+  // load and the list arrives later, so scroll here once it has rendered.
+  useEffect(() => {
+    if (trendingTopics.length === 0 || window.location.hash !== `#${TRENDING_ANCHOR}`) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(TRENDING_ANCHOR)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [trendingTopics.length]);
 
   if (trendingTopics.length === 0) return null;
 
   return (
-    <section className="py-20 sm:py-24 bg-background">
-      <div className="container mx-auto px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="mb-10"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gold/15 border border-gold/40 mb-4">
-            <Flame className="h-4 w-4 text-brand-accent-text" />
-            <span className="text-sm font-medium text-brand-accent-text">Trending today</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight" data-testid="text-trending-title">
-            What the world is searching for, explained
-          </h2>
-        </motion.div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {trendingTopics.map((topic, index) => (
-            <motion.div
-              key={topic.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.08 }}
+    <section id={TRENDING_ANCHOR} aria-labelledby="trending-title" className="mb-12 scroll-mt-20" data-testid="section-trending">
+      <h2 id="trending-title" className="text-xl font-semibold" data-testid="text-trending-title">
+        Trending today
+      </h2>
+      <p className="mb-4 text-sm text-muted-foreground">What the world is searching for, explained.</p>
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {trendingTopics.map((topic) => (
+          <li key={topic.id}>
+            <Link
+              href={`/topic/${topic.slug}`}
+              className="group flex h-full overflow-hidden rounded-card border border-card-border bg-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid={`card-trending-topic-${topic.id}`}
             >
-              <Link
-                href={`/topic/${topic.slug}`}
-                onClick={() => onTopicClick?.(topic.slug)}
-                className="card-hover group block h-full overflow-hidden rounded-2xl border border-border/50 bg-card"
-                data-testid={`card-trending-topic-${topic.id}`}
-              >
-                <TopicCover
-                  slug={topic.slug}
-                  category={topic.category}
-                  className="h-24 border-b border-border/50 transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-                <div className="p-6">
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <CategoryBadge category={topic.category} />
-                  <Badge variant="outline" className="text-xs gap-1 border-gold/50 text-brand-accent-text">
-                    <Flame className="h-3 w-3" />
-                    Trending
-                  </Badge>
-                </div>
-                <h3 className="text-lg font-semibold mb-2 group-hover:text-primary transition-colors line-clamp-2">
+              <TopicCover slug={topic.slug} category={topic.category} className="w-20 shrink-0 border-r border-card-border sm:w-24" />
+              <div className="min-w-0 p-4">
+                <h3 className="mb-1 font-semibold leading-snug line-clamp-2 transition-colors group-hover:text-primary">
                   {cleanLessonTitle(topic.title)}
                 </h3>
-                <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                  {topic.description}
-                </p>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className={`font-medium capitalize ${difficultyColors[topic.difficulty as keyof typeof difficultyColors] || difficultyColors.beginner}`}>
-                    {topic.difficulty || "Beginner"}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>{formatTime(topic.estimatedMinutes)}</span>
-                  </div>
-                </div>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+                <MetaLine
+                  className="text-xs"
+                  items={[
+                    topic.category,
+                    <><Clock className="h-3 w-3" aria-hidden />{formatTime(topic.estimatedMinutes)}</>,
+                  ]}
+                />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
+  );
+}
+
+/**
+ * The home page's one small pointer to the trending list on /topics. Hidden
+ * when nothing is trending, so it never leads to an empty section.
+ */
+export function TrendingLink() {
+  const { data: trendingTopics = [] } = useTrending();
+  if (trendingTopics.length === 0) return null;
+  return (
+    <div className="container mx-auto flex justify-center px-6 py-8">
+      <Link
+        href={`/topics#${TRENDING_ANCHOR}`}
+        className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="link-trending-today"
+      >
+        Trending today
+        <ArrowRight className="h-4 w-4" aria-hidden />
+      </Link>
+    </div>
   );
 }

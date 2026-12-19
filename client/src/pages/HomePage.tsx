@@ -2,7 +2,7 @@ import { useState } from "react";
 import HeroSection from "@/components/HeroSection";
 import TrustIndicators from "@/components/TrustIndicators";
 import SceneShowcase from "@/components/SceneShowcase";
-import TrendingTopics from "@/components/TrendingTopics";
+import { TrendingLink } from "@/components/TrendingTopics";
 import FeaturedTopics from "@/components/FeaturedTopics";
 import FounderNote from "@/components/FounderNote";
 import MerchTeaser from "@/components/MerchTeaser";
@@ -155,7 +155,7 @@ export default function HomePage() {
       />
       <SceneShowcase />
       <TrustIndicators />
-      <TrendingTopics onTopicClick={handleTopicClick} />
+      <TrendingLink />
       <FeaturedTopics onTopicClick={handleTopicClick} />
       <FounderNote />
       <MerchTeaser />
