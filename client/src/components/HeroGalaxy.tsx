@@ -6,9 +6,8 @@ import { categoryTheme } from "@/lib/categoryTheme";
 import { onHeroSignal, type HeroSignal } from "@/lib/heroSignals";
 
 /**
- * The library as a living galaxy: every public topic is a star, colored by
- * its field, set along slowly rotating spiral arms (fields share an arm), in
- * a haze of dust. Mouse tilts the view. It answers the search box:
+ * The library as a living galaxy: every public topic is a gold star, set along slowly rotating spiral arms (fields share an arm), in
+ * a haze of ink dust. Stars never draw behind page text (data-hero-avoid). Mouse tilts the view. It answers the search box:
  *  - "matches": those topics' stars flare, get labels and threads of light
  *    to the search box
  *  - "thinking": the galaxy spirals inward while the AI works
@@ -60,7 +59,7 @@ export default function HeroGalaxy() {
     const DUST = dustCount();
     const dust: Star[] = Array.from({ length: DUST }, (_, i) => ({
       ...place(dustRng, Math.floor(dustRng() * ARMS), i < DUST * 0.8 ? 0.8 : 2),
-      hue: (dustRng() - 0.5) * 60, // offset from the brand hue, resolved at draw time
+      hue: 0,
       size: 0.45 + dustRng() * 0.85,
       phase: dustRng() * Math.PI * 2,
       glow: 0,
@@ -70,7 +69,7 @@ export default function HeroGalaxy() {
       const rng = makeRng(seedFromString(t.slug));
       // Fields share an arm, so a field reads as a band of one color.
       const arm = seedFromString(theme.name) % ARMS;
-      return { ...place(rng, arm), hue: theme.hue, size: 1.6 + rng() * 1.2, phase: rng() * Math.PI * 2, slug: t.slug, title: t.title, glow: 0 };
+      return { ...place(rng, arm), hue: 42, size: 1.6 + rng() * 1.2, phase: rng() * Math.PI * 2, slug: t.slug, title: t.title, glow: 0 };
     });
     starsRef.current = [...dust, ...stars];
   }, [topics]);
@@ -83,7 +82,7 @@ export default function HeroGalaxy() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, dpr = 1;
     let dark = document.documentElement.classList.contains("dark");
-    // Core glow + dust follow the brand gold (the Point), in both themes.
+    // Stars follow the brand gold (the Point), in both themes.
     const readBrandHue = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gold")) || 42;
     let brandHue = readBrandHue();
     let visible = true, frame = 0, last = performance.now();
@@ -148,13 +147,6 @@ export default function HeroGalaxy() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Soft galactic core.
-      const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
-      core.addColorStop(0, `hsla(${brandHue}, 90%, ${dark ? 70 : 60}%, ${0.16 + thinking * 0.16})`);
-      core.addColorStop(1, `hsla(${brandHue}, 90%, 60%, 0)`);
-      ctx.fillStyle = core;
-      ctx.fillRect(0, 0, w, h);
-
       const labels: { x: number; y: number; title: string; hue: number; glow: number }[] = [];
       for (const s of starsRef.current) {
         const x0 = s.x * squeeze, z0 = s.z * squeeze;
@@ -167,11 +159,13 @@ export default function HeroGalaxy() {
         const py = cy + y2 * R * persp;
         if (px < -20 || px > w + 20 || py < -20 || py > h + 20) continue;
 
+        // Text stays clean: only a matched star may show beside it.
+        if (s.glow < 0.02 && !matches.has(s.slug ?? "") && avoid.some((a) => px > a.l && px < a.r && py > a.t && py < a.b)) continue;
+
         const depth = Math.max(0.25, Math.min(1, 0.75 - z2 * 0.5));
         const twinkle = reduce ? 1 : 0.8 + 0.2 * Math.sin(now * 0.0015 + s.phase);
         const isTopic = !!s.slug;
-        const hue = isTopic ? s.hue : brandHue + s.hue;
-        if (isTopic) {
+                if (isTopic) {
           const target = matches.has(s.slug!) ? 1 : 0;
           s.glow += (target - s.glow) * Math.min(1, dt * 5);
         }
@@ -188,7 +182,7 @@ export default function HeroGalaxy() {
           ctx.beginPath(); ctx.arc(px, py, 18 * s.glow + 4, 0, Math.PI * 2); ctx.fill();
           labels.push({ x: px, y: py, title: s.title!, hue: s.hue, glow: s.glow });
         }
-        ctx.fillStyle = `hsla(${hue}, ${isTopic ? 85 : 60}%, ${light}%, ${Math.min(1, alpha)})`;
+        ctx.fillStyle = isTopic ? `hsla(${brandHue}, 55%, ${light}%, ${Math.min(1, alpha)})` : `hsla(${dark ? 40 : 215}, 40%, ${dark ? 90 : 25}%, ${Math.min(1, alpha)})`;
         ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill();
       }
 
@@ -206,7 +200,7 @@ export default function HeroGalaxy() {
           ctx.stroke();
         }
       }
-      ctx.font = "500 12px Inter, system-ui, sans-serif";
+      ctx.font = "500 13px 'Jost Variable', system-ui, sans-serif";
       ctx.textBaseline = "middle";
       let shown = 0;
       for (const l of labels) {

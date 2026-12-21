@@ -1,3 +1,4 @@
+import { LESSON_SHELL } from "@/lib/layout";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, MessageCircleQuestion, Send, ThumbsDown, ThumbsUp } from "lucide-react";
@@ -50,7 +51,7 @@ export default function LessonQA({ topicId }: { topicId: string }) {
 
   return (
     <section className="border-t border-border" aria-labelledby="lesson-qa-title">
-      <div className="container mx-auto px-4 py-10">
+      <div className={`${LESSON_SHELL} py-12`}>
         <div className="max-w-3xl">
           {items.length > 0 && (
             <div className="mb-10">

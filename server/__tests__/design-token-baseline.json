@@ -3,7 +3,6 @@
   "components/ContentPaywall.tsx": 3,
   "components/Dashboard.tsx": 23,
   "components/ErrorBoundary.tsx": 4,
-  "components/FeaturedTopics.tsx": 7,
   "components/GenerationProgress.tsx": 4,
   "components/ProgressiveSearch.tsx": 5,
   "components/QualityBadge.tsx": 33,
@@ -16,14 +15,11 @@
   "components/test-prep/Readiness.tsx": 2,
   "components/ui/calendar.tsx": 1,
   "components/ui/toast.tsx": 3,
-  "components/visuals/ConceptVisual.tsx": 1,
-  "components/visuals/scenes.tsx": 2,
   "pages/AccountPage.tsx": 2,
   "pages/AdminPage.tsx": 4,
   "pages/CheckoutSuccessPage.tsx": 1,
   "pages/ContactPage.tsx": 4,
   "pages/MerchPage.tsx": 1,
   "pages/SupportPage.tsx": 8,
-  "pages/TopicsPage.tsx": 18,
   "pages/WhyPage.tsx": 2
 }

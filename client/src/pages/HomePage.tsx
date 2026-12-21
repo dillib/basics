@@ -1,6 +1,5 @@
 import { useState } from "react";
 import HeroSection from "@/components/HeroSection";
-import TrustIndicators from "@/components/TrustIndicators";
 import SceneShowcase from "@/components/SceneShowcase";
 import { TrendingLink } from "@/components/TrendingTopics";
 import FeaturedTopics from "@/components/FeaturedTopics";
@@ -154,7 +153,6 @@ export default function HomePage() {
         onError={handleGenerationError}
       />
       <SceneShowcase />
-      <TrustIndicators />
       <TrendingLink />
       <FeaturedTopics onTopicClick={handleTopicClick} />
       <FounderNote />

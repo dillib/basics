@@ -52,7 +52,7 @@ Scene kinds (return exactly one JSON object matching one of these):
 - {"kind":"particles","caption":"...","mode":"spread"|"mix"|"cluster","startLabel":"...","endLabel":"..."}
   ONLY for physical or statistical things made of many units: spread = packed then dispersing (diffusion, entropy, heat); mix = two groups blending; cluster = scattered units gathering into groups (gravity, network effects).
 - {"kind":"flow","caption":"...","steps":[{"label":"...","detail":"..."}]}  2-6 steps. A causal chain or process where each step produces the next.
-- {"kind":"cycle","caption":"...","steps":[{"label":"..."}]}  3-6 steps. A feedback loop that feeds back into its own start.
+- {"kind":"cycle","caption":"...","effect":"grow"|"balance","steps":[{"label":"..."}]}  3-6 steps. A feedback loop that feeds back into its own start. effect: grow = each round makes the result bigger; balance = the loop pulls back toward a set level. Leave effect out if the explanation supports neither.
 - {"kind":"compare","caption":"...","left":{"title":"...","points":["..."]},"right":{"title":"...","points":["..."]}}  1-4 points per side. Two contrasting states, models, or misconception vs. reality.
 - {"kind":"timeline","caption":"...","events":[{"when":"...","label":"..."}]}  2-6 events in chronological order. "when" is short (a year, "Step 1", "Day 30").
 - {"kind":"scale","caption":"...","unit":"...","items":[{"label":"...","value":123}]}  2-6 items with positive numbers. ONLY if the explanation itself supports the magnitudes -- never invent statistics.
@@ -71,7 +71,7 @@ Rules:
 5. Return only the JSON object.
 
 Example. Principle: "Compound interest grows on past growth" (explanation: interest earned is added to the balance, so the next period's interest is computed on a larger base, which makes growth accelerate).
-Good scene: {"kind":"cycle","caption":"Follow the loop: every pass adds interest, and a bigger balance earns bigger interest next time.","steps":[{"label":"Balance earns interest"},{"label":"Interest joins the balance"},{"label":"Bigger balance"}]}
+Good scene: {"kind":"cycle","caption":"Follow the loop: every pass adds interest, and a bigger balance earns bigger interest next time.","effect":"grow","steps":[{"label":"Balance earns interest"},{"label":"Interest joins the balance"},{"label":"Bigger balance"}]}
 Why it's good: the mechanism IS a loop that feeds itself; a flow would hide that the last step drives the first.`;
 
 function buildPrincipleMessage(principle: Principle, ctx: SceneContext): string {
@@ -107,7 +107,7 @@ const SCENE_JSON_SCHEMA = {
       ["kind", "caption", "mode", "startLabel", "endLabel"]),
     obj({ kind: kind("flow"), caption: str, steps: { type: "array", items: obj({ label: str, detail: str }, ["label"]) } },
       ["kind", "caption", "steps"]),
-    obj({ kind: kind("cycle"), caption: str, steps: { type: "array", items: obj({ label: str }, ["label"]) } },
+    obj({ kind: kind("cycle"), caption: str, effect: { type: "string", enum: ["grow", "balance"] }, steps: { type: "array", items: obj({ label: str }, ["label"]) } },
       ["kind", "caption", "steps"]),
     obj({
       kind: kind("compare"), caption: str,

@@ -7,7 +7,7 @@ const FOUNDER_TITLE = "Founder, BasicsTutor";
 
 export default function FounderNote() {
   return (
-    <section className="py-32 sm:py-40 bg-background">
+    <section className="border-t border-border/60 py-16 sm:py-20">
       <div className="container mx-auto px-6">
         <motion.figure
           initial={{ opacity: 0, y: 20 }}
@@ -16,7 +16,7 @@ export default function FounderNote() {
           transition={{ duration: 0.6 }}
           className="max-w-2xl mx-auto text-center"
         >
-          <p className="text-sm font-medium uppercase tracking-wider text-primary mb-8">
+          <p className="mb-6 text-sm font-medium text-brand-accent-text">
             A note from the founder
           </p>
 

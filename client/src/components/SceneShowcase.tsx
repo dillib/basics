@@ -3,6 +3,7 @@ import { motion, useInView } from "framer-motion";
 import { Atom, Landmark, Network, Syringe, type LucideIcon } from "lucide-react";
 import { ConceptVisualView } from "./visuals/ConceptVisual";
 import { parseVisualSpec, type VisualSpec } from "@shared/visuals";
+import { sceneStepCount, stepMs } from "@shared/visual-steps";
 
 /**
  * "See it, don't just read it" -- live concept scenes on the homepage, the
@@ -28,6 +29,7 @@ const SAMPLES: Sample[] = [
     icon: Landmark,
     spec: parseVisualSpec({
       kind: "cycle",
+      effect: "grow",
       caption: "Every pass adds interest to the balance, so the next pass earns interest on a bigger base.",
       steps: [{ label: "Balance earns interest" }, { label: "Interest joins the balance" }, { label: "Bigger balance" }],
     })!,
@@ -62,7 +64,8 @@ const SAMPLES: Sample[] = [
   },
 ];
 
-const ADVANCE_MS = 9000;
+/** Long enough for the scene to finish, plus a moment to take it in. */
+const advanceMs = (spec: VisualSpec) => sceneStepCount(spec) * stepMs(spec) + 2500;
 
 export default function SceneShowcase() {
   const [active, setActive] = useState(0);
@@ -75,9 +78,9 @@ export default function SceneShowcase() {
   // once the visitor chooses one themselves.
   useEffect(() => {
     if (userPicked || !onScreen) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % SAMPLES.length), ADVANCE_MS);
-    return () => clearInterval(id);
-  }, [userPicked, onScreen]);
+    const id = setTimeout(() => setActive((a) => (a + 1) % SAMPLES.length), advanceMs(SAMPLES[active].spec));
+    return () => clearTimeout(id);
+  }, [userPicked, onScreen, active]);
 
   const pick = (i: number) => {
     setActive(i);
@@ -85,7 +88,7 @@ export default function SceneShowcase() {
   };
 
   return (
-    <section ref={sectionRef} className="py-20 sm:py-28 bg-background" aria-labelledby="showcase-title">
+    <section ref={sectionRef} className="border-t border-border/60 bg-card py-16 sm:py-20" aria-labelledby="showcase-title">
       <div className="container mx-auto px-6">
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <motion.div
@@ -94,8 +97,8 @@ export default function SceneShowcase() {
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
           >
-            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-primary">Every lesson, animated</p>
-            <h2 id="showcase-title" className="text-3xl font-semibold tracking-tight [text-wrap:balance] sm:text-4xl">
+            <p className="mb-3 text-sm font-medium text-brand-accent-text">Every lesson, animated</p>
+            <h2 id="showcase-title" className="heading-section">
               See it, don't just read it
             </h2>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">
@@ -112,7 +115,7 @@ export default function SceneShowcase() {
                     aria-selected={selected}
                     aria-controls="showcase-panel"
                     onClick={() => pick(i)}
-                    className={`group relative flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-full lg:max-w-sm ${
+                    className={`group relative flex items-center gap-3 overflow-hidden rounded-control border px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-full lg:max-w-sm ${
                       selected ? "border-primary/40 bg-primary/5 text-foreground" : "border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     }`}
                     data-testid={`tab-showcase-${i}`}
@@ -124,10 +127,10 @@ export default function SceneShowcase() {
                       <motion.span
                         key={`bar-${active}`}
                         aria-hidden
-                        className="absolute bottom-0 left-0 h-0.5 bg-primary/60"
-                        initial={{ width: "0%" }}
-                        animate={{ width: "100%" }}
-                        transition={{ duration: ADVANCE_MS / 1000, ease: "linear" }}
+                        className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-gold"
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        transition={{ duration: advanceMs(s.spec) / 1000, ease: "linear" }}
                       />
                     )}
                   </button>
@@ -136,7 +139,7 @@ export default function SceneShowcase() {
             </div>
           </motion.div>
 
-          <div id="showcase-panel" role="tabpanel" className="min-h-[360px]">
+          <div id="showcase-panel" role="tabpanel" className="min-w-0 lg:min-h-[560px]" onPointerDown={() => setUserPicked(true)} onKeyDown={() => setUserPicked(true)}>
             <ConceptVisualView key={active} spec={SAMPLES[active].spec} />
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { LESSON_SHELL } from "@/lib/layout";
 import { useState } from "react";
 import { ThumbsUp, ThumbsDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -87,7 +88,7 @@ export default function LessonFeedback({ topicId, contentVersion }: { topicId: s
 
   return (
     <section className="border-t border-border" aria-labelledby="feedback-title" data-testid="lesson-feedback">
-      <div className="container mx-auto px-4 py-10">
+      <div className={`${LESSON_SHELL} py-12`}>
         <div className="max-w-3xl rounded-2xl border border-border bg-card/60 p-6">
           {stage === "done" ? (
             <div className="flex items-start gap-3" role="status">

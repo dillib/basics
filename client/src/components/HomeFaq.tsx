@@ -5,10 +5,10 @@ export default function HomeFaq() {
   return (
     <section className="border-t border-border/60 py-16 sm:py-20" aria-labelledby="home-faq">
       <div className="container mx-auto max-w-3xl px-6">
-        <h2 id="home-faq" className="mb-8 text-center font-display text-3xl sm:text-4xl">
+        <h2 id="home-faq" className="mb-8 text-center heading-section">
           Questions people ask
         </h2>
-        <div className="divide-y rounded-2xl border bg-card">
+        <div className="divide-y rounded-card border border-card-border bg-card">
           {HOME_FAQ.map(({ q, a }) => (
             <details key={q} className="group px-5 py-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">

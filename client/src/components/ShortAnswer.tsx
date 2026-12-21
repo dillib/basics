@@ -11,7 +11,7 @@ export default function ShortAnswer({ answer, principles }: { answer?: string | 
   if (!answer && principles.length === 0) return null;
   return (
     <section aria-labelledby="short-answer-title" className="mb-5 rounded-xl border border-border bg-card/70 p-4 sm:p-5" data-testid="short-answer">
-      <h2 id="short-answer-title" className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">The short answer</h2>
+      <h2 id="short-answer-title" className="mb-1.5 text-sm font-semibold text-brand-accent-text">The short answer</h2>
       {answer ? (
         <p className="text-base leading-relaxed text-foreground sm:text-lg"><InlineText text={answer} /></p>
       ) : (

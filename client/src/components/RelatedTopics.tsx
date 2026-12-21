@@ -1,3 +1,5 @@
+import { LESSON_SHELL } from "@/lib/layout";
+import TopicCard from "./TopicCard";
 import { cleanLessonTitle } from "@shared/lessonTitle";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -34,10 +36,10 @@ export default function RelatedTopics({ slug, category }: { slug: string; catego
 
   return (
     <section className="border-t border-border bg-muted/20">
-      <div className="container mx-auto px-6 py-12 sm:py-16">
+      <div className={`${LESSON_SHELL} py-12`}>
         <div className="flex items-center justify-between gap-4 mb-6">
-          <h2 className="text-2xl font-semibold tracking-tight">Keep learning</h2>
-          <div className="flex items-center gap-4 shrink-0">
+          <h2 className="text-xl font-semibold">Keep learning</h2>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* The lesson's field hub (/topics/<field>): a crawlable link into
                 every lesson in the same field. */}
             <Link
@@ -61,40 +63,7 @@ export default function RelatedTopics({ slug, category }: { slug: string; catego
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {topics.map((t) => (
-            <Link
-              key={t.slug}
-              href={`/topic/${t.slug}`}
-              onClick={() => window.scrollTo(0, 0)}
-              className="group block"
-              data-testid={`link-related-${t.slug}`}
-            >
-              <Card className="card-hover h-full overflow-hidden border-card-border">
-                <TopicCover
-                  slug={t.slug}
-                  category={t.category}
-                  className="h-20 border-b border-card-border transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-                <CardContent className="p-5">
-                  <div className="flex items-center gap-2 mb-3 flex-wrap">
-                    <CategoryBadge category={t.category} />
-                    {t.estimatedMinutes ? (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {t.estimatedMinutes} min
-                      </span>
-                    ) : null}
-                  </div>
-                  <h3 className="font-semibold leading-snug group-hover:text-primary transition-colors">
-                    {cleanLessonTitle(t.title)}
-                  </h3>
-                  {t.description && (
-                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2">
-                      {t.description}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
+            <TopicCard key={t.slug} topic={t} onClick={() => window.scrollTo(0, 0)} testId={`link-related-${t.slug}`} />
           ))}
         </div>
       </div>

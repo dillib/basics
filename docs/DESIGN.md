@@ -28,14 +28,14 @@ All tokens live in `client/src/index.css` (values for light and dark) and are ma
 | Heads-up | `warning` |
 | Learner age (Kids, Teens, Adults) | `level-kid`, `level-teen`, `level-adult`, only as the small age dot |
 
-No other hues. No gradients on text or buttons, no glow, no dot or star backgrounds. Meaning is never carried by colour alone: a right answer also gets a tick and the word.
+No other hues. No gradients on text or buttons, no glow, no dot or star backgrounds. The one exception is the home page galaxy, because it does a job: each gold star is a lesson and lights up as you search. It never draws behind text. Meaning is never carried by colour alone: a right answer also gets a tick and the word.
 
 ### Type
 
 Use only these steps: `text-xs` 12, `text-sm` 14, `text-base` 16, `text-lg` 18 (lesson body), `text-xl` 20, `text-3xl` 30, `text-5xl` 48. Phones step the big sizes down one rung (`text-3xl sm:text-5xl`).
 
 - Page title: `font-display`, regular weight, balanced wrapping.
-- Section title: `text-xl font-semibold`, Jost.
+- Section title: `text-xl font-semibold`, Jost. On marketing pages (home, The Method): `heading-section`, Fraunces.
 - Sentence case everywhere: "Test your understanding", not "Test Your Understanding". No all-caps labels.
 
 ### Spacing
@@ -60,6 +60,8 @@ Build from these. Don't make a one-off version.
 - **Card** (`ui/card.tsx`): solid surface, 1 px edge, no glow. For rich content only.
 - **Row** (`ui/row.tsx`): short items in one surface split by hairlines (contents list, sources, settings). Use instead of a stack of small cards.
 - **MetaLine** (`ui/meta-line.tsx`): plain facts in one line, "Free · Beginner · 20 min". Use instead of a pile of pill badges.
+- **TopicCard** (`TopicCard.tsx`): the one lesson card. **TopicShelf** (`TopicShelf.tsx`): a subject row in the library; lessons past the first three stay in the page as links.
+- **Concept visuals** (`visuals/`): scenes are plain functions of a step (timing in `shared/visual-steps.ts`). Gold marks the point to look at now and nothing else. Steps not reached yet are dimmed, never hidden. A scene plays once and holds. Reduced motion starts on the finished picture. Never show an effect the scene's data doesn't state.
 
 ## Every state, every screen
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "./ThemeProvider";
-import { Menu, X, Sun, Moon, Settings } from "lucide-react";
+import { ChevronDown, Menu, X, Sun, Moon, Settings } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -13,6 +13,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { User } from "@shared/schema";
 import Logo from "./Logo";
+import { PRODUCT_AREAS } from "@/data/productFaq";
+
+// Everything but the library, which has its own link.
+const STUDY_TOOLS = PRODUCT_AREAS.filter((p) => p.href !== "/topics");
 
 interface HeaderProps {
   isLoggedIn?: boolean;
@@ -77,6 +81,29 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
               {link.label}
             </Link>
           ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={`group inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                STUDY_TOOLS.some((t) => location.startsWith(t.href))
+                  ? "text-foreground bg-accent"
+                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+              }`}
+              data-testid="button-nav-study-tools"
+            >
+              Study tools
+              <ChevronDown aria-hidden className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" sideOffset={8} className="w-80 rounded-card p-2">
+              {STUDY_TOOLS.map((t) => (
+                <DropdownMenuItem key={t.href} asChild className="block rounded-control p-3">
+                  <Link href={t.href} className="block cursor-pointer" data-testid={`link-nav-tool-${t.href.slice(1)}`}>
+                    <span className="block text-sm font-medium">{t.name}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t.blurb}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
 
         <div className="flex items-center gap-3">
@@ -164,7 +191,7 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
       </div>
 
       {isMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background">
+        <div className="md:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-background">
           <nav className="container mx-auto flex flex-col gap-2 p-4">
             {navLinks.map((link) => (
               <Link
@@ -179,6 +206,20 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
                 data-testid={`link-mobile-${link.label.toLowerCase()}`}
               >
                 {link.label}
+              </Link>
+            ))}
+            <p className="px-4 pt-3 text-sm text-muted-foreground">Study tools</p>
+            {STUDY_TOOLS.map((t) => (
+              <Link
+                key={t.href}
+                href={t.href}
+                className={`rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
+                  location.startsWith(t.href) ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/50"
+                }`}
+                onClick={() => setIsMenuOpen(false)}
+                data-testid={`link-mobile-tool-${t.href.slice(1)}`}
+              >
+                {t.name}
               </Link>
             ))}
             <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">

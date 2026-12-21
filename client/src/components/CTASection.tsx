@@ -1,53 +1,26 @@
-import { motion } from "framer-motion";
-import { useLocation } from "wouter";
-import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
-import HeroField from "./HeroField";
+import { Button } from "@/components/ui/button";
 
+/** Closing panel: Ink in both themes, so the page ends on the brand. */
 export default function CTASection() {
-  const [, setLocation] = useLocation();
   return (
-    <section className="py-32 sm:py-40 bg-background relative overflow-hidden">
-      <div className="absolute inset-0 overflow-hidden">
-        {/* Bookends the page: the same living field as the hero. */}
-        <HeroField />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] bg-gradient-to-br from-primary/5 via-brand-accent/5 to-primary/5 rounded-full blur-3xl" />
-      </div>
-
-      <div className="container mx-auto px-6 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center max-w-3xl mx-auto"
-        >
-          <h2 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight mb-6">
-            Your classroom reference library.
-            <span className="block text-primary">Built on first principles.</span>
-          </h2>
-          <p className="text-xl text-muted-foreground mb-10 leading-relaxed">
-            Look up any topic, download printable reference sheets, and build 
-            deep understanding — whether you're teaching or learning.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button
-              size="lg"
-              className="rounded-full px-8 h-14 text-lg"
-              onClick={() => {
-                setLocation("/topics");
-                window.scrollTo(0, 0);
-              }}
-              data-testid="button-cta-get-started"
-            >
-              Browse topic library
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              Free sample topics available
-            </p>
-          </div>
-        </motion.div>
+    <section className="container mx-auto px-6 pb-16 sm:pb-20">
+      <div className="rounded-card border border-border bg-ink px-6 py-16 text-center text-paper sm:py-20">
+        <h2 className="heading-section mx-auto max-w-3xl">
+          Your classroom reference library, <span className="italic">built on first principles.</span>
+        </h2>
+        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-paper/80">
+          Look up any topic, download printable reference sheets, and build
+          deep understanding, whether you're teaching or learning.
+        </p>
+        <Button asChild size="lg" className="mt-8 h-12 rounded-full border-gold bg-gold px-8 text-base text-ink">
+          <Link href="/topics" onClick={() => window.scrollTo(0, 0)} data-testid="button-cta-get-started">
+            Browse topic library
+            <ArrowRight />
+          </Link>
+        </Button>
+        <p className="mt-4 text-sm text-paper/70">Free sample topics available</p>
       </div>
     </section>
   );

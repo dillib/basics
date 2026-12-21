@@ -1,243 +1,335 @@
-import { motion, type Variants } from "framer-motion";
-import { RefreshCw } from "lucide-react";
+import { useId } from "react";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 import { scaleWidths, type VisualSpec } from "@shared/visuals";
+import { BALANCE_TARGET, cycleState, timelineGaps } from "@shared/visual-steps";
+
+/**
+ * The step-by-step scenes. Each is a plain function of `step`: everything up
+ * to `step` has happened, `step` is the point to look at now, and the rest is
+ * dimmed but readable, so a paused or half-played scene never looks broken.
+ * Gold marks "now" and nothing else. Only transform and opacity move.
+ */
 
 type SceneOf<K extends VisualSpec["kind"]> = Extract<VisualSpec, { kind: K }>;
 
 export interface SceneProps<K extends VisualSpec["kind"]> {
   spec: SceneOf<K>;
-  /** Start the animation (true once the scene scrolls into view). */
-  play: boolean;
-  /** Reduced motion: render the finished state with no animation. */
-  instant: boolean;
+  step: number;
 }
 
-/** Shared root props: hidden until `play`, or straight to final if `instant`. */
-function stage(play: boolean, instant: boolean, stagger: number) {
-  return {
-    initial: instant ? (false as const) : ("hidden" as const),
-    animate: play || instant ? ("show" as const) : ("hidden" as const),
-    variants: { show: { transition: { staggerChildren: stagger, delayChildren: 0.15 } } } as Variants,
-  };
-}
+const fade = "transition-opacity duration-300 motion-reduce:transition-none";
+const move = "transition-transform duration-500 ease-out motion-reduce:transition-none";
+const seen = (reached: boolean) => (reached ? "opacity-100" : "opacity-60");
 
-const rise: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
-};
+/** The gold marker. Sharing one layoutId makes it travel to its next place. */
+function Token({ id, className }: { id: string; className?: string }) {
+  return (
+    <motion.span
+      aria-hidden
+      layoutId={id}
+      transition={{ type: "spring", stiffness: 170, damping: 24 }}
+      className={cn("absolute inset-0 rounded-full bg-gold", className)}
+    />
+  );
+}
 
 // ---------------------------------------------------------------- flow ----
 
-export function FlowScene({ spec, play, instant }: SceneProps<"flow">) {
-  const step = 0.5;
-  const total = spec.steps.length * step;
+export function FlowScene({ spec, step }: SceneProps<"flow">) {
+  const token = useId();
+  const n = spec.steps.length;
+  // Up to four steps read left to right on wide screens; more stay stacked.
+  const across = n <= 4;
   return (
-    <motion.ol className="relative space-y-4" {...stage(play, instant, step)}>
-      {/* Rail that fills top-to-bottom as each step lights up. */}
-      <span aria-hidden className="absolute left-[15px] top-4 bottom-4 w-0.5 bg-primary/15" />
-      <motion.span
-        aria-hidden
-        className="absolute left-[15px] top-4 bottom-4 w-0.5 origin-top bg-primary"
-        variants={{ hidden: { scaleY: 0 }, show: { scaleY: 1, transition: { duration: total, ease: "linear" } } }}
-      />
-      {!instant && play && (
-        // A pulse that keeps traveling the chain once it's built: cause -> effect.
-        <span aria-hidden className="absolute bottom-4 left-[12px] top-4 w-2">
-          <motion.span
-            className="absolute left-0 h-2 w-2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary))]"
-            initial={{ top: "0%", opacity: 0 }}
-            animate={{ top: ["0%", "100%"], opacity: [0, 1, 1, 0] }}
-            transition={{ duration: 2.4, delay: total + 0.3, repeat: Infinity, repeatDelay: 0.8, ease: "easeInOut" }}
-          />
-        </span>
-      )}
+    <ol className={cn("flex flex-col", across && "md:flex-row")}>
       {spec.steps.map((s, i) => (
-        <motion.li key={i} variants={rise} className="relative flex items-start gap-3">
-          <span className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground ring-4 ring-card">
-            {i + 1}
+        <li
+          key={i}
+          aria-current={i === step ? "step" : undefined}
+          className={cn("relative flex gap-4 pb-7 last:pb-0", across && "md:flex-1 md:flex-col md:items-center md:gap-3 md:px-2 md:pb-0 md:text-center")}
+        >
+          {i < n - 1 && (
+            <span
+              aria-hidden
+              className={cn(
+                "absolute bottom-1 left-[19px] top-11 w-0.5 overflow-hidden rounded-full bg-foreground/15",
+                across && "md:bottom-auto md:left-[calc(50%+1.5rem)] md:top-[19px] md:h-0.5 md:w-[calc(100%-3rem)]",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute inset-0 bg-foreground",
+                  move,
+                  i < step ? "translate-x-0 translate-y-0" : cn("-translate-y-full", across && "md:-translate-x-full md:translate-y-0"),
+                )}
+              />
+            </span>
+          )}
+          <span
+            className={cn(
+              "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold tabular-nums",
+              i < step ? "border-foreground bg-foreground text-background" : i === step ? "border-gold text-ink" : "border-foreground/25 text-muted-foreground",
+            )}
+          >
+            {i === step && <Token id={token} />}
+            <span className="relative">{i + 1}</span>
           </span>
-          <div className="min-w-0 pt-1">
-            <p className="text-sm font-medium leading-snug">{s.label}</p>
-            {s.detail && <p className="mt-0.5 text-xs text-muted-foreground">{s.detail}</p>}
+          <div className={cn("min-w-0 pt-2 md:pt-0", !across && "md:pt-2", fade, seen(i <= step))}>
+            <p className="text-base font-medium leading-snug">{s.label}</p>
+            {s.detail && <p className="mt-1 text-sm leading-snug text-muted-foreground">{s.detail}</p>}
           </div>
-        </motion.li>
+        </li>
       ))}
-    </motion.ol>
+    </ol>
   );
 }
 
 // --------------------------------------------------------------- cycle ----
 
-export function CycleScene({ spec, play, instant }: SceneProps<"cycle">) {
+/** Point on the ring; 0 degrees is the top, clockwise. In % of the stage. */
+const RING = 35;
+function onRing(deg: number, r = RING): [number, number] {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+}
+
+export function CycleScene({ spec, step }: SceneProps<"cycle">) {
   const n = spec.steps.length;
-  const R = 34; // % of the square stage
-  return (
-    <motion.div className="relative mx-auto aspect-square w-full max-w-[320px]" {...stage(play, instant, 0.35)}>
+  const slice = 360 / n;
+  const { index, round, rounds, size } = cycleState(spec, step);
+  const finished = step === n * rounds;
+  // Five or six labels collide round a phone-sized ring, so the ring carries
+  // numbers and the labels sit in a list beside it.
+  const numbered = n > 4;
+  const pill = "border-2 text-center text-sm font-medium leading-tight transition-colors duration-300 motion-reduce:transition-none";
+  const ring = (
+    <div className={cn("relative mx-auto aspect-square w-full", numbered ? "-my-4 max-w-[17rem] md:mx-0 md:shrink-0" : "sm:-my-6 max-w-[24rem]")}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden>
-        <circle cx="50" cy="50" r={R} fill="none" className="stroke-primary/25" strokeWidth="0.8" strokeDasharray="2 2" />
-        {!instant && (
-          <motion.g
-            animate={play ? { rotate: 360 } : { rotate: 0 }}
-            transition={{ duration: 6, ease: "linear", repeat: Infinity, delay: n * 0.35 }}
-          >
-            {/* framer rotates SVG groups about their own bounding box; this
-                invisible circle centers that box on the ring's center so the
-                dot orbits instead of spinning in place. */}
-            <circle cx="50" cy="50" r={R + 3} fill="none" stroke="none" />
-            <circle cx="50" cy={50 - R} r="2.2" className="fill-primary" />
-          </motion.g>
-        )}
+        {spec.steps.map((_, i) => {
+          const [x1, y1] = onRing(i * slice);
+          const [x2, y2] = onRing((i + 1) * slice);
+          const [mx, my] = onRing((i + 0.5) * slice);
+          const travelled = finished || i < index;
+          return (
+            <g key={i} className={cn("fill-none stroke-foreground", fade, travelled ? "opacity-90" : "opacity-25")} strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d={`M${x1},${y1} A${RING},${RING} 0 0 1 ${x2},${y2}`} />
+              {/* Arrowhead: which way the loop runs. */}
+              <path d="M-1.6,-2 L1.2,0 L-1.6,2" transform={`translate(${mx} ${my}) rotate(${(i + 0.5) * slice})`} />
+            </g>
+          );
+        })}
       </svg>
-      <RefreshCw aria-hidden className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 text-primary/40" />
-      {spec.steps.map((s, i) => {
-        const a = (-90 + (i * 360) / n) * (Math.PI / 180);
-        // Outer div positions (static Tailwind translate); inner div animates.
-        // Animating y on the same element would replace the centering transform.
-        return (
-          <div
-            key={i}
-            // Fewer steps = more room around the ring; wider labels avoid
-            // cramped 4-line wraps like "Interest / joins / the / balance".
-            className={`absolute -translate-x-1/2 -translate-y-1/2 ${n <= 4 ? "max-w-[44%]" : "max-w-[36%]"}`}
-            style={{ left: `${50 + R * Math.cos(a)}%`, top: `${50 + R * Math.sin(a)}%` }}
-          >
-            <motion.div
-              variants={rise}
-              className="rounded-md border border-primary/30 bg-card px-2 py-1 text-center text-xs font-medium leading-tight shadow-sm"
+
+      {/* The marker rides an invisible square turned about its centre. */}
+      <div aria-hidden className={cn("absolute inset-0", move)} style={{ transform: `rotate(${step * slice}deg)` }}>
+        <span className="absolute left-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold" style={{ top: `${50 - RING}%` }} />
+      </div>
+
+      {size !== null && (
+        <div className="absolute left-1/2 top-1/2 flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+          {spec.effect === "balance" && (
+            <span aria-hidden className="absolute inset-0 rounded-full border-2 border-dashed border-foreground/40" style={{ transform: `scale(${BALANCE_TARGET})` }} />
+          )}
+          <span aria-hidden className={cn("absolute inset-0 rounded-full bg-foreground/15", move)} style={{ transform: `scale(${size})` }} />
+          <span className="relative text-center text-xs font-medium leading-tight">Round {round}</span>
+        </div>
+      )}
+
+      <ol aria-hidden={numbered || undefined}>
+        {spec.steps.map((s, i) => {
+          const [x, y] = onRing(i * slice);
+          const now = i === index;
+          return (
+            <li
+              key={i}
+              aria-current={now && !numbered ? "step" : undefined}
+              className={cn("absolute -translate-x-1/2 -translate-y-1/2", !numbered && "w-max max-w-[40%]")}
+              style={{ left: `${x}%`, top: `${y}%` }}
             >
-              {s.label}
-            </motion.div>
-          </div>
-        );
-      })}
-    </motion.div>
+              <span
+                className={cn(
+                  pill,
+                  numbered ? "flex h-9 w-9 items-center justify-center rounded-full tabular-nums" : "block rounded-control px-3 py-1.5",
+                  now ? "border-gold bg-gold text-ink" : "border-card-border bg-card text-foreground",
+                )}
+              >
+                {numbered ? i + 1 : s.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+  if (!numbered) return ring;
+  return (
+    <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-8">
+      {ring}
+      <ol className="flex-1 space-y-1">
+        {spec.steps.map((s, i) => (
+          <li
+            key={i}
+            aria-current={i === index ? "step" : undefined}
+            className={cn("flex gap-3 rounded-control border-l-4 px-3 py-1.5 text-base leading-snug transition-colors duration-300 motion-reduce:transition-none", i === index ? "border-gold bg-muted/60 font-medium" : "border-transparent")}
+          >
+            <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{i + 1}</span>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
 // ------------------------------------------------------------- compare ----
 
-export function CompareScene({ spec, play, instant }: SceneProps<"compare">) {
-  const column = (side: SceneOf<"compare">["left"], accent: boolean, from: number) => (
-    <motion.div
-      variants={{ hidden: { opacity: 0, x: from }, show: { opacity: 1, x: 0, transition: { duration: 0.45, staggerChildren: 0.18 } } }}
-      className={`rounded-lg border p-3 ${accent ? "border-primary/40 bg-primary/5" : "border-border bg-muted/30"}`}
-    >
-      <p className={`mb-2 text-sm font-semibold ${accent ? "text-primary" : ""}`}>{side.title}</p>
-      <ul className="space-y-1.5">
-        {side.points.map((p, i) => (
-          <motion.li key={i} variants={rise} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            <span aria-hidden className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${accent ? "bg-primary" : "bg-muted-foreground"}`} />
-            {p}
-          </motion.li>
-        ))}
-      </ul>
-    </motion.div>
-  );
+export function CompareScene({ spec, step }: SceneProps<"compare">) {
+  const token = useId();
+  const rows = Math.max(spec.left.points.length, spec.right.points.length);
+  const cell = "flex items-center rounded-control border p-3 text-sm leading-snug";
+  const slide = "transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none";
   return (
-    <motion.div className="relative grid grid-cols-2 gap-3" {...stage(play, instant, 0.3)}>
-      {column(spec.left, false, -12)}
-      {column(spec.right, true, 12)}
-      <motion.span
-        // x/y via framer (not Tailwind) so they compose with the scale animation.
-        style={{ x: "-50%", y: "-50%" }}
-        variants={{ hidden: { scale: 0 }, show: { scale: 1 } }}
-        className="absolute left-1/2 top-1/2 rounded-full border bg-card px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-      >
-        vs
-      </motion.span>
-    </motion.div>
+    <div>
+      <div className="mb-3 grid grid-cols-[1fr_1.25rem_1fr] gap-2 text-base font-semibold leading-snug sm:gap-3">
+        <p className="text-muted-foreground">{spec.left.title}</p>
+        <span aria-hidden />
+        <p>{spec.right.title}</p>
+      </div>
+      <ol className="space-y-2">
+        {Array.from({ length: rows }, (_, i) => {
+          const reached = i <= step;
+          return (
+            <li key={i} className="grid grid-cols-[1fr_1.25rem_1fr] items-stretch gap-2 sm:gap-3">
+              {spec.left.points[i] ? (
+                <p className={cn(cell, slide, seen(reached), "border-border bg-muted/60", !reached && "-translate-x-2")}>{spec.left.points[i]}</p>
+              ) : <span aria-hidden />}
+              <span aria-hidden className="relative flex items-center justify-center">
+                <span className="relative h-3 w-3 rounded-full bg-foreground/20">{i === step && <Token id={token} />}</span>
+              </span>
+              {spec.right.points[i] ? (
+                <p className={cn(cell, slide, seen(reached), "border-foreground/30 bg-card font-medium", !reached && "translate-x-2")}>{spec.right.points[i]}</p>
+              ) : <span aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
 // ------------------------------------------------------------ timeline ----
 
-export function TimelineScene({ spec, play, instant }: SceneProps<"timeline">) {
-  const step = 0.4;
+export function TimelineScene({ spec, step }: SceneProps<"timeline">) {
+  const token = useId();
+  const gaps = timelineGaps(spec.events.map((e) => e.when));
+  // Real gaps only say something when they differ.
+  const uneven = !!gaps && new Set(gaps).size > 1;
   return (
-    <motion.ol className="relative space-y-3" {...stage(play, instant, step)}>
-      <motion.span
-        aria-hidden
-        className="absolute bottom-2 top-2 w-0.5 origin-top bg-primary/40"
-        // 5.5rem label column + 12px gap + half of the 12px dot, minus half the 2px line.
-        style={{ left: "calc(5.5rem + 17px)" }}
-        variants={{ hidden: { scaleY: 0 }, show: { scaleY: 1, transition: { duration: spec.events.length * step, ease: "linear" } } }}
-      />
-      {spec.events.map((e, i) => (
-        <motion.li key={i} variants={rise} className="relative flex items-center gap-3">
-          <span className="w-[5.5rem] shrink-0 text-right text-xs font-semibold tabular-nums text-primary">{e.when}</span>
-          <span aria-hidden className="z-10 h-3 w-3 shrink-0 rounded-full border-2 border-primary bg-card" />
-          <span className="min-w-0 text-sm leading-snug">{e.label}</span>
-        </motion.li>
-      ))}
-    </motion.ol>
+    <div>
+      <ol>
+        {spec.events.map((e, i) => {
+          const isLast = i === spec.events.length - 1;
+          return (
+            <li
+              key={i}
+              aria-current={i === step ? "step" : undefined}
+              className="relative grid grid-cols-[5rem_1rem_1fr] gap-3 sm:grid-cols-[6.5rem_1rem_1fr] sm:gap-4"
+              style={{ paddingBottom: isLast ? 0 : gaps ? 12 + gaps[i] * 60 : 24 }}
+            >
+              <span className={cn("text-right text-base font-semibold leading-6 tabular-nums", fade, seen(i <= step))}>{e.when}</span>
+              <span aria-hidden className="relative">
+                {!isLast && (
+                  <span className="absolute left-[7px] top-4 w-0.5 overflow-hidden bg-foreground/15" style={{ height: gaps ? `calc(100% + ${4 + gaps[i] * 60}px)` : "calc(100% + 16px)" }}>
+                    <span className={cn("absolute inset-0 bg-foreground", move, i < step ? "translate-y-0" : "-translate-y-full")} />
+                  </span>
+                )}
+                <span className={cn("absolute left-0 top-1 h-4 w-4 rounded-full border-2 bg-card", i <= step ? "border-foreground" : "border-foreground/30")}>
+                  {i === step && <Token id={token} className="-inset-0.5" />}
+                </span>
+              </span>
+              <span className={cn("min-w-0 text-base leading-6", fade, seen(i <= step))}>{e.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {uneven && <p className="mt-4 text-sm text-muted-foreground">A longer gap means more time passed.</p>}
+    </div>
   );
 }
 
 // --------------------------------------------------------------- scale ----
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+const times = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 2 });
 
-export function ScaleScene({ spec, play, instant }: SceneProps<"scale">) {
-  const { widths, log } = scaleWidths(spec.items.map((i) => i.value));
+export function ScaleScene({ spec, step }: SceneProps<"scale">) {
+  const values = spec.items.map((i) => i.value);
+  const { widths, log } = scaleWidths(values);
+  const smallest = Math.min(...values);
   return (
     <div>
-      <motion.div className="space-y-2.5" {...stage(play, instant, 0.2)}>
-        {spec.items.map((item, i) => (
-          <div key={i} className="grid grid-cols-[minmax(0,34%)_1fr] items-center gap-3">
-            <span className="text-xs font-medium leading-tight">{item.label}</span>
-            <div className="flex items-center gap-2">
-              <div className="h-5 flex-1 overflow-hidden rounded bg-muted">
-                <motion.div
-                  className="h-full rounded bg-primary"
-                  variants={{
-                    hidden: { width: "0%" },
-                    show: { width: `${widths[i]}%`, transition: { duration: 0.9, ease: "easeOut" } },
-                  }}
+      <ol className="space-y-4">
+        {spec.items.map((item, i) => {
+          const ratio = item.value / smallest;
+          return (
+            <li key={i} aria-current={i === step ? "step" : undefined} className={cn(fade, seen(i <= step))}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-4">
+                <span className="text-sm font-medium leading-snug">{item.label}</span>
+                <span className="shrink-0 text-sm tabular-nums">
+                  <span className="font-semibold">{compact.format(item.value)}{spec.unit ? ` ${spec.unit}` : ""}</span>
+                  {ratio >= 1.5 && <span className="ml-2 text-muted-foreground">{times.format(ratio)}× the smallest</span>}
+                </span>
+              </div>
+              <div className="h-4 overflow-hidden rounded-full bg-foreground/10">
+                {/* A full-width bar slid into place, so its end stays round. */}
+                <div
+                  className={cn("h-full rounded-full transition-[transform,background-color] duration-700 ease-out motion-reduce:transition-none", i === step ? "bg-gold" : "bg-foreground")}
+                  style={{ transform: `translateX(${i <= step ? widths[i] - 100 : -100}%)` }}
                 />
               </div>
-              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                {compact.format(item.value)}
-                {spec.unit ? ` ${spec.unit}` : ""}
-              </span>
-            </div>
-          </div>
-        ))}
-      </motion.div>
-      {log && <p className="mt-2 text-[11px] text-muted-foreground">Logarithmic scale — the values span a huge range.</p>}
+            </li>
+          );
+        })}
+      </ol>
+      {log && <p className="mt-4 text-sm text-muted-foreground">The bars are squeezed to fit (a log scale). Go by the numbers for the real difference.</p>}
     </div>
   );
 }
 
 // -------------------------------------------------------------- layers ----
 
-export function LayersScene({ spec, play, instant }: SceneProps<"layers">) {
+export function LayersScene({ spec, step }: SceneProps<"layers">) {
   const n = spec.layers.length;
   return (
-    // column-reverse puts layers[0] (the foundation) at the bottom, and since
-    // it's also first in DOM order it animates in first: the stack builds up.
-    <motion.div className="flex flex-col-reverse items-center gap-1.5" {...stage(play, instant, 0.45)}>
+    // column-reverse puts layers[0] (the foundation) at the bottom while it
+    // stays first in reading order.
+    <ol className="flex flex-col-reverse items-center gap-1.5">
       {spec.layers.map((layer, i) => {
-        const width = 100 - (n > 1 ? (i * 36) / (n - 1) : 0);
+        const placed = i <= step;
         const foundation = i === 0;
         return (
-          <motion.div
+          <li
             key={i}
-            variants={{
-              hidden: { opacity: 0, y: -18 },
-              show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 260, damping: 22 } },
-            }}
-            style={{ width: `${width}%` }}
-            className={`rounded-md border px-3 py-2 text-center ${
-              foundation ? "border-primary bg-primary text-primary-foreground" : "border-primary/30 bg-primary/10"
-            }`}
+            aria-current={i === step ? "step" : undefined}
+            style={{ width: `${100 - (n > 1 ? (i * 34) / (n - 1) : 0)}%` }}
+            // The dashed slot shows where the next block will land.
+            className={cn("rounded-control border-2 border-dashed", placed ? "border-transparent" : "border-foreground/20")}
           >
-            <p className="text-sm font-medium leading-snug">{layer.label}</p>
-            {layer.detail && (
-              <p className={`mt-0.5 text-xs ${foundation ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{layer.detail}</p>
-            )}
-          </motion.div>
+            <div
+              className={cn(
+                "-m-0.5 rounded-control border-2 px-3 py-3 text-center transition-[transform,opacity,border-color] duration-500 ease-out motion-reduce:transition-none",
+                placed ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-40",
+                foundation ? "bg-foreground text-background" : "bg-muted text-foreground",
+                i === step ? "border-gold" : foundation ? "border-foreground" : "border-foreground/20",
+              )}
+            >
+              <p className="text-base font-medium leading-snug">{layer.label}</p>
+              {layer.detail && <p className={cn("mt-1 text-sm leading-snug", foundation ? "text-background/80" : "text-muted-foreground")}>{layer.detail}</p>}
+            </div>
+          </li>
         );
       })}
-    </motion.div>
+    </ol>
   );
 }
