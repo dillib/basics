@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MotionConfig, useInView, useReducedMotion } from "framer-motion";
 import { Pause, Play, RotateCcw, Sparkles, StepBack, StepForward } from "lucide-react";
@@ -129,7 +129,9 @@ export default function ConceptVisual({ principleId }: { principleId: string }) 
     enabled: nearView,
   });
 
-  const spec = parseVisualSpec(data?.spec);
+  // Same object between renders: a new one would restart the scene whenever
+  // anything else on the lesson page changes.
+  const spec = useMemo(() => parseVisualSpec(data?.spec), [data?.spec]);
   const loading = !nearView || isLoading;
 
   // Only reachable once monetization is on: the server marks visuals Pro-only.

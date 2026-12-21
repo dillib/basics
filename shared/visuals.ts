@@ -35,8 +35,9 @@ export const cycleScene = z.object({
   kind: z.literal("cycle"),
   caption,
   // What repeating the loop does. Optional: scenes saved before Dec 2026 don't
-  // say, and then the loop is drawn without claiming either.
-  effect: z.enum(["grow", "balance"]).optional(),
+  // say, and then the loop is drawn without claiming either. A value we don't
+  // know is dropped rather than losing the whole scene.
+  effect: z.enum(["grow", "balance"]).optional().catch(undefined),
   steps: z.array(z.object({ label })).min(3).max(6),
 });
 

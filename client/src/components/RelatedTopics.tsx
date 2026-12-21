@@ -1,12 +1,8 @@
 import { LESSON_SHELL } from "@/lib/layout";
 import TopicCard from "./TopicCard";
-import { cleanLessonTitle } from "@shared/lessonTitle";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Clock, ArrowRight } from "lucide-react";
-import TopicCover, { CategoryBadge } from "./TopicCover";
+import { ArrowRight } from "lucide-react";
 import { canonicalCategory, fieldSlug } from "@/lib/categories";
 
 interface RelatedTopic {

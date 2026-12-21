@@ -25,7 +25,13 @@ describe("sceneStepCount", () => {
 describe("cycle effect", () => {
   it("is optional, so scenes saved before it still draw", () => {
     expect(cycle().effect).toBeUndefined();
-    expect(parseVisualSpec({ kind: "cycle", caption: "c", effect: "explode", steps: [{ label: "a" }, { label: "b" }, { label: "c" }] })).toBeNull();
+  });
+  it("drops an effect we can't draw but keeps the scene", () => {
+    for (const effect of ["explode", "", null]) {
+      const spec = parseVisualSpec({ kind: "cycle", caption: "c", effect, steps: [{ label: "a" }, { label: "b" }, { label: "c" }] });
+      expect(spec).not.toBeNull();
+      expect((spec as { effect?: string }).effect).toBeUndefined();
+    }
   });
   it("grow only ever gets bigger and ends full size", () => {
     const sizes = Array.from({ length: 10 }, (_, i) => cycleState(cycle("grow"), i).size!);

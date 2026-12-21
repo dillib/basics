@@ -1,6 +1,5 @@
-import { cleanLessonTitle } from "@shared/lessonTitle";
 import { useState, useEffect, useMemo } from "react";
-import { useLocation, useParams, Link } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -187,113 +186,111 @@ export default function TopicsPage() {
 
           {/* Lesson composer. */}
           <div className="rounded-card border border-card-border bg-card">
-            <div>
-              <form onSubmit={handleGenerateTopic} className="space-y-4 p-4 sm:p-6">
+            <form onSubmit={handleGenerateTopic} className="space-y-4 p-4 sm:p-6">
+              <div>
                 <div>
-                  <div>
-                    <h2 className="text-lg font-semibold">Can't find it? Create a lesson</h2>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                      Name any topic. AI breaks it into first principles, with animated visuals and a quiz, in about 30 seconds.
-                    </p>
-                  </div>
-                </div>
-
-                {/* One command bar: on sm+ the bordered row itself is the "input"
-                    and holds both the field and the action (a flex row, not an
-                    absolutely-positioned button -- the Button's own positioning
-                    styles override that). Phones: field, then full-width button. */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2 sm:rounded-xl sm:border-2 sm:border-foreground/10 sm:bg-background sm:p-1.5 sm:transition-colors sm:focus-within:border-primary/50">
-                  <Input
-                    type="text"
-                    placeholder="What do you want to understand?"
-                    value={newTopicTitle}
-                    onChange={(e) => setNewTopicTitle(e.target.value)}
-                    className="h-12 flex-1 rounded-xl border-2 border-foreground/10 bg-background px-4 text-base focus-visible:border-primary/50 focus-visible:ring-offset-0 sm:h-11 sm:rounded-lg sm:border-0 sm:bg-transparent sm:px-2.5 sm:focus-visible:ring-0"
-                    data-testid="input-new-topic"
-                    disabled={generateTopicMutation.isPending || !!jobId}
-                  />
-                  <Button
-                    type="submit"
-                    disabled={!newTopicTitle.trim() || generateTopicMutation.isPending || !!jobId}
-                    // Disabled must stay legible (a faded teal read as broken),
-                    // and drop the primary border so it doesn't look focused.
-                    className="h-11 shrink-0 rounded-lg px-5 disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                    data-testid="button-generate-topic"
-                  >
-                    {generateTopicMutation.isPending || jobId ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Generating…
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        Create lesson
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="text-sm font-medium text-muted-foreground">Explain it for</span>
-                    <div role="radiogroup" aria-label="Audience level" className="inline-grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
-                      {LEVELS.map((lv) => (
-                        <button
-                          key={lv}
-                          type="button"
-                          role="radio"
-                          aria-checked={genLevel === lv}
-                          onClick={() => setGenLevel(lv)}
-                          disabled={generateTopicMutation.isPending || !!jobId}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-md px-3.5 py-2.5 sm:py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-                            genLevel === lv
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "text-muted-foreground hover:text-foreground"
-                          )}
-                          data-testid={`button-genlevel-${lv}`}
-                        >
-                          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${LEVEL_POINT[lv]}`} />
-                          {LEVEL_LABELS[lv]}
-                        </button>
-                      ))}
-                    </div>
-                    <span className="text-xs text-muted-foreground" aria-live="polite">{LEVEL_HINTS[genLevel]}</span>
-                  </div>
-                </div>
-
-                {/* Blank-box friction: one tap fills a good example. */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
-                  <span className="text-xs text-muted-foreground">Try:</span>
-                  {["Black holes", "Inflation", "How vaccines work", "Game theory", "Supply and demand"].map((idea) => (
-                    <button
-                      key={idea}
-                      type="button"
-                      onClick={() => setNewTopicTitle(idea)}
-                      disabled={generateTopicMutation.isPending || !!jobId}
-                      className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs sm:py-1 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                      data-testid={`button-try-${idea.toLowerCase().replace(/\s+/g, "-")}`}
-                    >
-                      {idea}
-                    </button>
-                  ))}
-                </div>
-                {generateTopicMutation.isError && (
-                  <p className="text-sm text-destructive">
-                    {(generateTopicMutation.error as any)?.message || "Failed to generate topic. Please try again."}
+                  <h2 className="text-lg font-semibold">Can't find it? Create a lesson</h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Name any topic. AI breaks it into first principles, with animated visuals and a quiz, in about 30 seconds.
                   </p>
-                )}
-                
-                <GenerationProgress
-                  isGenerating={generateTopicMutation.isPending || !!jobId}
-                  jobId={jobId}
-                  topicTitle={newTopicTitle}
-                  onComplete={handleGenerationComplete}
-                  onError={handleGenerationError}
+                </div>
+              </div>
+
+              {/* One command bar: on sm+ the bordered row itself is the "input"
+                  and holds both the field and the action (a flex row, not an
+                  absolutely-positioned button -- the Button's own positioning
+                  styles override that). Phones: field, then full-width button. */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2 sm:rounded-xl sm:border-2 sm:border-foreground/10 sm:bg-background sm:p-1.5 sm:transition-colors sm:focus-within:border-primary/50">
+                <Input
+                  type="text"
+                  placeholder="What do you want to understand?"
+                  value={newTopicTitle}
+                  onChange={(e) => setNewTopicTitle(e.target.value)}
+                  className="h-12 flex-1 rounded-xl border-2 border-foreground/10 bg-background px-4 text-base focus-visible:border-primary/50 focus-visible:ring-offset-0 sm:h-11 sm:rounded-lg sm:border-0 sm:bg-transparent sm:px-2.5 sm:focus-visible:ring-0"
+                  data-testid="input-new-topic"
+                  disabled={generateTopicMutation.isPending || !!jobId}
                 />
-              </form>
-            </div>
+                <Button
+                  type="submit"
+                  disabled={!newTopicTitle.trim() || generateTopicMutation.isPending || !!jobId}
+                  // Disabled must stay legible (a faded teal read as broken),
+                  // and drop the primary border so it doesn't look focused.
+                  className="h-11 shrink-0 rounded-lg px-5 disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                  data-testid="button-generate-topic"
+                >
+                  {generateTopicMutation.isPending || jobId ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Generating…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Create lesson
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="text-sm font-medium text-muted-foreground">Explain it for</span>
+                  <div role="radiogroup" aria-label="Audience level" className="inline-grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
+                    {LEVELS.map((lv) => (
+                      <button
+                        key={lv}
+                        type="button"
+                        role="radio"
+                        aria-checked={genLevel === lv}
+                        onClick={() => setGenLevel(lv)}
+                        disabled={generateTopicMutation.isPending || !!jobId}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-md px-3.5 py-2.5 sm:py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                          genLevel === lv
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                        data-testid={`button-genlevel-${lv}`}
+                      >
+                        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${LEVEL_POINT[lv]}`} />
+                        {LEVEL_LABELS[lv]}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-xs text-muted-foreground" aria-live="polite">{LEVEL_HINTS[genLevel]}</span>
+                </div>
+              </div>
+
+              {/* Blank-box friction: one tap fills a good example. */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
+                <span className="text-xs text-muted-foreground">Try:</span>
+                {["Black holes", "Inflation", "How vaccines work", "Game theory", "Supply and demand"].map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => setNewTopicTitle(idea)}
+                    disabled={generateTopicMutation.isPending || !!jobId}
+                    className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs sm:py-1 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    data-testid={`button-try-${idea.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    {idea}
+                  </button>
+                ))}
+              </div>
+              {generateTopicMutation.isError && (
+                <p className="text-sm text-destructive">
+                  {(generateTopicMutation.error as any)?.message || "Failed to generate topic. Please try again."}
+                </p>
+              )}
+              
+              <GenerationProgress
+                isGenerating={generateTopicMutation.isPending || !!jobId}
+                jobId={jobId}
+                topicTitle={newTopicTitle}
+                onComplete={handleGenerationComplete}
+                onError={handleGenerationError}
+              />
+            </form>
           </div>
         </div>
 
