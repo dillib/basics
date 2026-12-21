@@ -165,7 +165,7 @@ export default function HeroGalaxy() {
         const depth = Math.max(0.25, Math.min(1, 0.75 - z2 * 0.5));
         const twinkle = reduce ? 1 : 0.8 + 0.2 * Math.sin(now * 0.0015 + s.phase);
         const isTopic = !!s.slug;
-                if (isTopic) {
+        if (isTopic) {
           const target = matches.has(s.slug!) ? 1 : 0;
           s.glow += (target - s.glow) * Math.min(1, dt * 5);
         }
