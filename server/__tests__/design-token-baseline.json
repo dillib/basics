@@ -16,8 +16,6 @@
   "components/test-prep/Readiness.tsx": 2,
   "components/ui/calendar.tsx": 1,
   "components/ui/toast.tsx": 3,
-  "components/visuals/ConceptVisual.tsx": 1,
-  "components/visuals/scenes.tsx": 2,
   "pages/AccountPage.tsx": 2,
   "pages/AdminPage.tsx": 4,
   "pages/CheckoutSuccessPage.tsx": 1,
