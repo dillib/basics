@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from "react";
-import { Sparkles, Users, BookOpen, Zap, Bot, Coins, Wallet, Leaf, type LucideIcon } from "lucide-react";
+import { Bot, Coins, Wallet, Leaf, type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import GenerationProgress from "./GenerationProgress";
 import ProgressiveSearch from "./ProgressiveSearch";
+import { MetaLine } from "@/components/ui/meta-line";
 import { Link } from "wouter";
 import { Loader2 } from "lucide-react";
 
@@ -51,8 +52,8 @@ const fadeUpVariants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.6,
-      delay,
+      duration: 0.4,
+      delay: delay * 0.6,
       ease: [0.25, 0.4, 0.25, 1],
     },
   }),
@@ -87,14 +88,10 @@ export default function HeroSection({
   return (
     // -mt-16/pt-16: slide up under the (transparent-at-top) sticky header so
     // the galaxy fills the logo/nav area too.
-    <section className="relative -mt-16 pt-16 min-h-[85vh] flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/30">
+    <section className="relative -mt-16 pt-16 min-h-[85vh] flex items-center justify-center bg-background">
       <div className="absolute inset-0 overflow-hidden">
         {/* The library as a living galaxy; answers the search box. */}
         <HeroGalaxy />
-        {/* One focused spotlight anchored behind the search bar — the single
-            most important element on the page — rather than decorative blobs
-            scattered around it. */}
-        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[420px] bg-primary/10 rounded-full blur-3xl" />
       </div>
 
       <div className="relative z-10 container mx-auto px-6 py-16 text-center">
@@ -104,10 +101,9 @@ export default function HeroSection({
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5 }}
             data-hero-avoid
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 shadow-glow-sm mb-8"
+            className="mb-4 inline-flex"
           >
-            <Sparkles className="h-4 w-4 text-primary" />
-            <span className="text-sm font-medium text-primary" data-testid="text-hero-tagline">
+            <span className="text-sm font-medium text-brand-accent-text" data-testid="text-hero-tagline">
               First Principles Academy
             </span>
           </motion.div>
@@ -146,7 +142,7 @@ export default function HeroSection({
             custom={0.3}
             className={`${tab === "learn" ? "max-w-2xl" : "max-w-3xl"} mx-auto mb-8`}
           >
-            <div role="tablist" aria-label="What do you want to do?" className="mb-3 inline-flex flex-wrap justify-center rounded-3xl border bg-card/80 p-1 text-sm sm:rounded-full">
+            <div role="tablist" data-hero-avoid aria-label="What do you want to do?" className="mb-3 inline-flex flex-wrap justify-center rounded-3xl border bg-card/80 p-1 text-sm sm:rounded-full">
               {HERO_TABS.map((t) => (
                 <button
                   key={t.id}
@@ -201,7 +197,6 @@ export default function HeroSection({
             custom={0.4}
           >
             <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/70">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
               Popular:
             </span>
             {popularTopics.map(({ title, icon: Icon }) => (
@@ -237,30 +232,15 @@ export default function HeroSection({
 
           <motion.div 
             data-hero-avoid
-            className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-sm text-muted-foreground"
             variants={fadeUpVariants}
             initial="hidden"
             animate="visible"
             custom={0.5}
           >
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground/5">
-                <Zap className="h-4 w-4 text-foreground" />
-              </div>
-              <span>Printable reference sheets</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground/5">
-                <BookOpen className="h-4 w-4 text-foreground" />
-              </div>
-              <span>Classroom ready</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground/5">
-                <Users className="h-4 w-4 text-foreground" />
-              </div>
-              <span>For teachers & students</span>
-            </div>
+            <MetaLine
+              className="justify-center"
+              items={["Free to try", "Ready in about 30 seconds", "Printable sheets and worksheets", "For teachers and students"]}
+            />
           </motion.div>
         </div>
       </div>

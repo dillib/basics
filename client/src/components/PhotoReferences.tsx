@@ -1,3 +1,4 @@
+import { LESSON_SHELL } from "@/lib/layout";
 import { useEffect, useState } from "react";
 import { Flag, Images } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -40,7 +41,7 @@ export default function PhotoReferences({ topicId, principleTitles }: { topicId:
 
   return (
     <section className="border-t border-border" aria-labelledby="photo-refs-title">
-      <div className="container mx-auto px-4 py-10">
+      <div className={`${LESSON_SHELL} py-12`}>
         <div className="max-w-3xl">
           <div className="mb-1 flex items-center gap-2">
             <Images className="h-5 w-5 text-primary" />

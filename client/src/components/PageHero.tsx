@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import HeroField from "./HeroField";
 
 /**
  * Shared hero for secondary pages (Method, Help, Contact, Support, legal).
- * Carries the brand identity -- living constellation field, teal/amber
- * glows -- so these pages read as the same site as the homepage instead
- * of a stock template.
+ * Type does the work: a gold eyebrow, a Fraunces title and plenty of room
+ * (docs/DESIGN.md: no glows, no dot or star backgrounds).
  */
 export default function PageHero({
   eyebrow,
@@ -25,21 +23,16 @@ export default function PageHero({
   titleTestId?: string;
 }) {
   return (
-    <section className={`relative overflow-hidden border-b border-border/60 ${compact ? "py-14 sm:py-16" : "py-20 sm:py-28"}`}>
-      <div aria-hidden className="absolute inset-0">
-        <HeroField />
-        <div className="absolute left-1/2 top-0 h-[420px] w-[760px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute -right-20 bottom-0 h-64 w-64 translate-y-1/3 rounded-full bg-brand-accent/10 blur-3xl" />
-      </div>
+    <section className={`relative overflow-hidden border-b border-border/60 ${compact ? "py-14 sm:py-16" : "py-16 sm:py-20"}`}>
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
+        transition={{ duration: 0.3, ease: "easeOut" }}
         className="relative z-10 container mx-auto px-6 text-center"
       >
         <div className="mx-auto max-w-3xl">
           {eyebrow && (
-            <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-medium uppercase tracking-wider text-primary">
+            <span className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-brand-accent-text">
               {eyebrow}
             </span>
           )}

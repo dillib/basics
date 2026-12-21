@@ -47,6 +47,7 @@ import ConceptVisual from "./visuals/ConceptVisual";
 import GoDeeper from "./GoDeeper";
 import LessonQA from "./LessonQA";
 import PhotoReferences from "./PhotoReferences";
+import { LESSON_SHELL } from "@/lib/layout";
 import TopicCover from "./TopicCover";
 import QualityBadge from "./QualityBadge";
 import InlineText, { plainText } from "./InlineText";
@@ -466,10 +467,16 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
               if (!isLocked) {
                 setExpandedPrinciples((prev) => new Set(Array.from(prev).concat(principle.id)));
                 onNavigate?.();
+                // After the section has opened (and the phone drawer has let
+                // go of the page scroll), bring it into view.
+                setTimeout(() => {
+                  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                  document.getElementById(`principle-${principle.id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+                }, onNavigate ? 350 : 50);
               }
             }}
             disabled={isLocked}
-            className={`flex items-center gap-2 w-full text-left text-sm p-2 rounded-md ${
+            className={`flex items-start gap-2 w-full text-left text-sm leading-snug p-2 rounded-md ${
               isLocked ? "opacity-50 cursor-not-allowed" : "hover-elevate"
             } ${
               isComplete ? "text-primary" : "text-muted-foreground"
@@ -481,9 +488,9 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
             ) : isLocked ? (
               <Lock className="h-4 w-4 shrink-0" />
             ) : (
-              <div className="h-4 w-4 rounded-full border border-current shrink-0" />
+              <div className="mt-px h-4 w-4 rounded-full border border-current shrink-0" />
             )}
-            <span className="truncate">{plainText(principle.title)}</span>
+            <span>{plainText(principle.title)}</span>
           </button>
         );
       })}
@@ -492,8 +499,8 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border">
-        <div className="container mx-auto px-4">
+      <div className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border sm:top-16">
+        <div className={LESSON_SHELL}>
           <div className="flex items-center justify-between gap-4 h-14">
             <div className="flex flex-1 items-center gap-2 min-w-0">
               {topic.category && (
@@ -540,16 +547,16 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          <main className="flex-1 max-w-3xl">
+      <div className={`${LESSON_SHELL} py-8`}>
+        <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
+          <main className="min-w-0 flex-1 max-w-3xl">
             <div className="mb-8">
               {/* Same generative cover as the topic's card, so the lesson
                   visibly continues the card the reader clicked. */}
               <TopicCover
                 slug={topic.slug}
                 category={topic.category}
-                className="mb-6 h-28 rounded-2xl border border-card-border sm:h-36"
+                className="mb-6 h-32 rounded-card border border-card-border sm:h-48"
               />
               <div className="flex flex-wrap items-center gap-3 mb-4">
                 <h1 className="font-display text-3xl sm:text-5xl [text-wrap:balance]" data-testid="text-topic-title">{cleanLessonTitle(topic.title)}</h1>
@@ -610,7 +617,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
             {/* Study Mode Toggle */}
             {canAccessAllPrinciples && (
-              <div className="flex justify-center mb-6">
+              <div className="flex mb-6">
                 <div className="inline-flex items-center bg-muted rounded-lg p-1">
                   <Button
                     variant={!simpleMode ? "secondary" : "ghost"}
@@ -628,7 +635,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                     className="gap-2"
                   >
                     <List className="h-4 w-4" />
-                    Simple Mode
+                    Simple
                   </Button>
                 </div>
               </div>
@@ -677,11 +684,12 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                   return (
                     <Card
                       key={principle.id}
-                      className={`card-glow border-card-border transition-all ${isComplete ? "border-l-4 border-l-primary" : ""} ${isLocked ? "opacity-60" : ""}`}
+                      id={`principle-${principle.id}`}
+                      className={`scroll-mt-20 sm:scroll-mt-36 border-card-border transition-colors ${isComplete ? "border-l-4 border-l-primary" : ""} ${isLocked ? "opacity-60" : ""}`}
                       data-testid={`card-principle-${index + 1}`}
                     >
                       <CardHeader 
-                        className={`${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
+                        className={`p-4 sm:p-6 ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
                         onClick={() => !isLocked && togglePrinciple(principle.id)}
                       >
                         <div className="flex items-start gap-4">
@@ -722,8 +730,8 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                       
                       {!isLocked && (
                         <FoundableContent open={isExpanded} onFound={() => togglePrinciple(principle.id)}>
-                        <CardContent className="pt-0 space-y-6">
-                          <div className="pl-12">
+                        <CardContent className="space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
+                          <div className="sm:pl-12">
                             {/* Visual first: see the mechanism, then read why.
                                 Only when open: each visual can be an AI call. */}
                             {isExpanded && (
@@ -732,17 +740,17 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                               </div>
                             )}
 
-                            <p className="text-muted-foreground leading-relaxed mb-4 whitespace-pre-line">
+                            <p className="mb-6 whitespace-pre-line text-base leading-relaxed text-foreground/90 sm:text-lg">
                               <InlineText text={principle.explanation} />
                             </p>
 
                             {principle.analogy && (
-                              <div className="bg-accent/50 rounded-lg p-4 border border-accent mb-4">
+                              <div className="mb-6 rounded-control border-l-4 border-gold bg-muted/50 p-4">
                                 <div className="flex items-start gap-2">
                                   <Lightbulb className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                                   <div>
-                                    <p className="text-sm font-medium mb-1">Real-World Analogy</p>
-                                    <p className="font-serif italic text-base leading-relaxed text-foreground/85"><InlineText text={principle.analogy} /></p>
+                                    <p className="text-sm font-medium mb-1">Real-world analogy</p>
+                                    <p className="font-serif text-lg italic leading-relaxed text-foreground/90"><InlineText text={principle.analogy} /></p>
                                   </div>
                                 </div>
                               </div>
@@ -750,10 +758,10 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
                             {principle.keyTakeaways && principle.keyTakeaways.length > 0 && (
                               <div className="space-y-2">
-                                <p className="text-sm font-medium">Key Takeaways</p>
-                                <ul className="list-disc list-inside space-y-1">
+                                <p className="text-base font-semibold">Key takeaways</p>
+                                <ul className="list-disc space-y-1.5 pl-5 marker:text-gold">
                                   {principle.keyTakeaways.map((takeaway, i) => (
-                                    <li key={i} className="text-sm text-muted-foreground"><InlineText text={takeaway} /></li>
+                                    <li key={i} className="text-base leading-relaxed"><InlineText text={takeaway} /></li>
                                   ))}
                                 </ul>
                               </div>
@@ -765,7 +773,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                           </div>
 
                           {!isComplete && (
-                            <div className="pl-12">
+                            <div className="sm:pl-12">
                               <Button 
                                 variant="outline" 
                                 size="sm"
@@ -776,7 +784,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                                 data-testid={`button-complete-${index + 1}`}
                               >
                                 <CheckCircle2 className="h-4 w-4 mr-2" />
-                                Mark as Understood
+                                Mark as understood
                               </Button>
                             </div>
                           )}
@@ -989,8 +997,8 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
             )}
           </main>
 
-          <aside className="hidden lg:block w-60 shrink-0" aria-label="Lesson contents">
-            <div className="sticky top-20 space-y-4">
+          <aside className="hidden lg:block w-64 shrink-0" aria-label="Lesson contents">
+            <div className="sticky top-36 space-y-4">
               {principles.length > 0 && (
               <div className="border-l border-border pl-4">
                 <p className="mb-2 text-sm font-medium text-muted-foreground">Contents</p>
@@ -1009,7 +1017,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
       {Array.isArray(topic.practicalSteps) && topic.practicalSteps.length > 0 && (
         <section className="border-t border-border bg-muted/40">
-          <div className="container mx-auto px-4 py-10">
+          <div className={`${LESSON_SHELL} py-12`}>
             <div className="max-w-3xl">
               <div className="flex items-center gap-2 mb-4">
                 <Sparkles className="h-5 w-5 text-primary" />
@@ -1038,7 +1046,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
         if (!sources.length) return null;
         return (
           <section className="border-t border-border" aria-labelledby="sources-title">
-            <div className="container mx-auto px-4 py-10">
+            <div className={`${LESSON_SHELL} py-12`}>
               <div className="max-w-3xl">
                 <h2 id="sources-title" className="text-xl font-semibold mb-1">Sources</h2>
                 <p className="text-sm text-muted-foreground mb-4">Where to check the facts in this lesson.</p>

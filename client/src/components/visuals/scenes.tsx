@@ -20,7 +20,7 @@ export interface SceneProps<K extends VisualSpec["kind"]> {
 
 const fade = "transition-opacity duration-300 motion-reduce:transition-none";
 const move = "transition-transform duration-500 ease-out motion-reduce:transition-none";
-const seen = (reached: boolean) => (reached ? "opacity-100" : "opacity-40");
+const seen = (reached: boolean) => (reached ? "opacity-100" : "opacity-60");
 
 /** The gold marker. Sharing one layoutId makes it travel to its next place. */
 function Token({ id, className }: { id: string; className?: string }) {
@@ -99,8 +99,12 @@ export function CycleScene({ spec, step }: SceneProps<"cycle">) {
   const slice = 360 / n;
   const { index, round, rounds, size } = cycleState(spec, step);
   const finished = step === n * rounds;
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[24rem]">
+  // Five or six labels collide round a phone-sized ring, so the ring carries
+  // numbers and the labels sit in a list beside it.
+  const numbered = n > 4;
+  const pill = "border-2 text-center text-sm font-medium leading-tight transition-colors duration-300 motion-reduce:transition-none";
+  const ring = (
+    <div className={cn("relative mx-auto aspect-square w-full", numbered ? "-my-4 max-w-[17rem] md:mx-0 md:shrink-0" : "sm:-my-6 max-w-[24rem]")}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden>
         {spec.steps.map((_, i) => {
           const [x1, y1] = onRing(i * slice);
@@ -123,7 +127,7 @@ export function CycleScene({ spec, step }: SceneProps<"cycle">) {
       </div>
 
       {size !== null && (
-        <div className="absolute left-1/2 top-1/2 flex h-[32%] w-[32%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+        <div className="absolute left-1/2 top-1/2 flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
           {spec.effect === "balance" && (
             <span aria-hidden className="absolute inset-0 rounded-full border-2 border-dashed border-foreground/40" style={{ transform: `scale(${BALANCE_TARGET})` }} />
           )}
@@ -132,29 +136,47 @@ export function CycleScene({ spec, step }: SceneProps<"cycle">) {
         </div>
       )}
 
-      <ol>
+      <ol aria-hidden={numbered || undefined}>
         {spec.steps.map((s, i) => {
           const [x, y] = onRing(i * slice);
           const now = i === index;
           return (
             <li
               key={i}
-              aria-current={now ? "step" : undefined}
-              // Fewer steps leave more room round the ring for wide labels.
-              className={cn("absolute -translate-x-1/2 -translate-y-1/2", n <= 4 ? "w-max max-w-[40%]" : "w-max max-w-[34%]")}
+              aria-current={now && !numbered ? "step" : undefined}
+              className={cn("absolute -translate-x-1/2 -translate-y-1/2", !numbered && "w-max max-w-[40%]")}
               style={{ left: `${x}%`, top: `${y}%` }}
             >
               <span
                 className={cn(
-                  "block rounded-control border-2 px-3 py-1.5 text-center text-sm font-medium leading-tight transition-colors duration-300 motion-reduce:transition-none",
+                  pill,
+                  numbered ? "flex h-9 w-9 items-center justify-center rounded-full tabular-nums" : "block rounded-control px-3 py-1.5",
                   now ? "border-gold bg-gold text-ink" : "border-card-border bg-card text-foreground",
                 )}
               >
-                {s.label}
+                {numbered ? i + 1 : s.label}
               </span>
             </li>
           );
         })}
+      </ol>
+    </div>
+  );
+  if (!numbered) return ring;
+  return (
+    <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-8">
+      {ring}
+      <ol className="flex-1 space-y-1">
+        {spec.steps.map((s, i) => (
+          <li
+            key={i}
+            aria-current={i === index ? "step" : undefined}
+            className={cn("flex gap-3 rounded-control border-l-4 px-3 py-1.5 text-base leading-snug transition-colors duration-300 motion-reduce:transition-none", i === index ? "border-gold bg-muted/60 font-medium" : "border-transparent")}
+          >
+            <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{i + 1}</span>
+            {s.label}
+          </li>
+        ))}
       </ol>
     </div>
   );
@@ -180,7 +202,7 @@ export function CompareScene({ spec, step }: SceneProps<"compare">) {
           return (
             <li key={i} className="grid grid-cols-[1fr_1.25rem_1fr] items-stretch gap-2 sm:gap-3">
               {spec.left.points[i] ? (
-                <p className={cn(cell, slide, seen(reached), "border-transparent bg-muted/60", !reached && "-translate-x-2")}>{spec.left.points[i]}</p>
+                <p className={cn(cell, slide, seen(reached), "border-border bg-muted/60", !reached && "-translate-x-2")}>{spec.left.points[i]}</p>
               ) : <span aria-hidden />}
               <span aria-hidden className="relative flex items-center justify-center">
                 <span className="relative h-3 w-3 rounded-full bg-foreground/20">{i === step && <Token id={token} />}</span>

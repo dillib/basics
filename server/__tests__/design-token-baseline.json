@@ -3,7 +3,6 @@
   "components/ContentPaywall.tsx": 3,
   "components/Dashboard.tsx": 23,
   "components/ErrorBoundary.tsx": 4,
-  "components/FeaturedTopics.tsx": 7,
   "components/GenerationProgress.tsx": 4,
   "components/ProgressiveSearch.tsx": 5,
   "components/QualityBadge.tsx": 33,
@@ -22,6 +21,5 @@
   "pages/ContactPage.tsx": 4,
   "pages/MerchPage.tsx": 1,
   "pages/SupportPage.tsx": 8,
-  "pages/TopicsPage.tsx": 18,
   "pages/WhyPage.tsx": 2
 }

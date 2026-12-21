@@ -134,7 +134,7 @@ export default function WhyPage() {
         <div className="container mx-auto px-6">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-4">
+              <h2 className="heading-section mb-4">
                 The Problem with AI Chatbots for Learning
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -165,7 +165,7 @@ export default function WhyPage() {
         <div className="container mx-auto px-6">
           <div className="max-w-5xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-4">
+              <h2 className="heading-section mb-4">
                 How BasicsTutor is Different
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -195,7 +195,7 @@ export default function WhyPage() {
         <div className="container mx-auto px-6">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-4">
+              <h2 className="heading-section mb-4">
                 Side-by-Side Comparison
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -257,7 +257,7 @@ export default function WhyPage() {
           <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
             <div>
               <p className="mb-3 text-xs font-medium uppercase tracking-wider text-primary">The method, in motion</p>
-              <h2 id="method-title" className="text-3xl sm:text-4xl font-semibold tracking-tight [text-wrap:balance]">
+              <h2 id="method-title" className="heading-section">
                 Every lesson is built from the ground up
               </h2>
               <ol className="mt-8 space-y-6">
@@ -285,7 +285,7 @@ export default function WhyPage() {
             <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-8">
               <GraduationCap className="h-8 w-8 text-primary" />
             </div>
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-6">
+            <h2 className="heading-section mb-6">
               Ready to Actually Learn Something?
             </h2>
             <p className="text-lg text-muted-foreground leading-relaxed mb-10">

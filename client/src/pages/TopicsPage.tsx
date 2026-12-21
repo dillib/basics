@@ -4,11 +4,10 @@ import { useLocation, useParams, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Clock, Plus, Loader2, Sparkles, Star, Shield, FileText } from "lucide-react";
+import { Search, Loader2, Sparkles, Star } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Topic, User } from "@shared/schema";
 import Footer from "@/components/Footer";
@@ -17,17 +16,13 @@ import GenerationProgress from "@/components/GenerationProgress";
 import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import TrendingTopics from "@/components/TrendingTopics";
-import TopicCover, { CategoryBadge } from "@/components/TopicCover";
+import TopicCard from "@/components/TopicCard";
+import TopicShelf from "@/components/TopicShelf";
+import { groupByField } from "@/lib/topicGroups";
 import { LEVELS, LEVEL_LABELS, LEVEL_HINTS, type Level } from "@shared/levels";
 import { LEVEL_POINT } from "@/lib/levelColors";
 
 type SourceFilter = "all" | "samples" | "mine";
-
-const difficultyColors: Record<string, string> = {
-  beginner: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  intermediate: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-  advanced: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-};
 
 export default function TopicsPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -140,12 +135,23 @@ export default function TopicsPage() {
     [searchAndSource, selectedCategory]
   );
 
-  const formatTime = (minutes: number | null) => {
-    if (!minutes) return "~30 min";
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  // Just browsing: a short row per subject. Searching or filtering: every match.
+  const browsing = selectedCategory === "All" && sourceFilter === "all" && !searchQuery.trim();
+  const shelves = useMemo(() => (browsing ? groupByField(topics, 3) : null), [browsing, topics]);
+
+  const renderCard = (topic: Topic) => {
+    const checked = topic as Topic & { confidenceScore?: number | null; hasValidation?: boolean };
+    return (
+      <TopicCard
+        key={topic.id}
+        topic={topic}
+        testId={`card-topic-${topic.slug}`}
+        extra={[
+          topic.userId && topic.userId === user?.id && "Mine",
+          checked.confidenceScore != null && checked.hasValidation && (checked.confidenceScore >= 90 ? "AI verified" : "AI crafted"),
+        ]}
+      />
+    );
   };
 
   const handleGenerateTopic = (e: React.FormEvent) => {
@@ -157,27 +163,35 @@ export default function TopicsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto mb-12">
-          <h1 className="text-3xl sm:text-4xl font-bold text-center mb-4" data-testid="text-topics-title">
-            {hubField ? `${hubField} lessons` : "Explore Topics"}
+      <div className="mx-auto max-w-[80rem] px-4 py-8 sm:px-6 sm:py-12">
+        <div className="max-w-3xl mx-auto mb-12">
+          <h1 className="font-display text-3xl sm:text-5xl text-center mb-4 [text-wrap:balance]" data-testid="text-topics-title">
+            {hubField ? `${hubField} lessons` : "Explore topics"}
           </h1>
           <p className="text-lg text-muted-foreground text-center mb-8">
             Choose any topic and learn it from its fundamental building blocks.
           </p>
 
-          {/* Lesson composer. 1px teal->amber gradient edge (padding over a
-              gradient background), soft amber glow in the corner. */}
-          <div className="mb-8 rounded-2xl bg-gradient-to-br from-primary/60 via-primary/15 to-brand-accent/50 p-px shadow-glow">
-            <div className="relative overflow-hidden rounded-[15px] bg-card">
-              <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-accent/15 blur-3xl" />
-              <form onSubmit={handleGenerateTopic} className="relative space-y-5 p-5 sm:p-7">
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                    <Sparkles className="h-5 w-5 text-primary" />
-                  </div>
+          <div className="relative mb-6">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search lessons"
+              aria-label="Search lessons"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-14 !rounded-card border-card-border bg-card pl-12 text-base shadow-glow"
+              data-testid="input-topics-search"
+            />
+          </div>
+
+          {/* Lesson composer. */}
+          <div className="rounded-card border border-card-border bg-card">
+            <div>
+              <form onSubmit={handleGenerateTopic} className="space-y-4 p-4 sm:p-6">
+                <div>
                   <div>
-                    <h2 className="text-lg font-semibold tracking-tight">Can't find it? Create a lesson</h2>
+                    <h2 className="text-lg font-semibold">Can't find it? Create a lesson</h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       Name any topic. AI breaks it into first principles, with animated visuals and a quiz, in about 30 seconds.
                     </p>
@@ -222,7 +236,7 @@ export default function TopicsPage() {
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Explain it for</span>
+                    <span className="text-sm font-medium text-muted-foreground">Explain it for</span>
                     <div role="radiogroup" aria-label="Audience level" className="inline-grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
                       {LEVELS.map((lv) => (
                         <button
@@ -281,18 +295,6 @@ export default function TopicsPage() {
               </form>
             </div>
           </div>
-
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search topics..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-12 pl-12 text-base"
-              data-testid="input-topics-search"
-            />
-          </div>
         </div>
 
         {/* Today's trending lessons (moved here from the home page). Only on
@@ -300,19 +302,19 @@ export default function TopicsPage() {
         {!hubField && !searchQuery && <TrendingTopics />}
 
         <div className="mb-6">
-          <p className="text-sm font-medium text-muted-foreground mb-3">Filter by Source</p>
+          <p className="text-sm font-medium text-muted-foreground mb-3">Show</p>
           <Tabs value={sourceFilter} onValueChange={(val) => setSourceFilter(val as SourceFilter)} className="w-full">
             <TabsList className="bg-transparent gap-2">
               <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-all">
-                All Topics
+                All lessons
               </TabsTrigger>
               <TabsTrigger value="samples" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-samples">
-                Sample Topics
+                Samples
               </TabsTrigger>
               {user && (
                 <TabsTrigger value="mine" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-mine">
                   <Star className="h-4 w-4 mr-2" />
-                  My Topics
+                  My lessons
                 </TabsTrigger>
               )}
             </TabsList>
@@ -320,18 +322,18 @@ export default function TopicsPage() {
         </div>
 
         <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="mb-8">
-          <p className="text-sm font-medium text-muted-foreground mb-3">Filter by field</p>
+          <p className="text-sm font-medium text-muted-foreground mb-3">Browse by subject</p>
           {/* Phones: one swipeable row (13 wrapped pills used to push the
               first topic ~8 rows down). sm+: wraps as before. The fade on
               the right edge hints there's more to swipe. */}
           <div className="relative">
-          <TabsList className="-mx-4 flex h-auto snap-x justify-start gap-2 overflow-x-auto bg-transparent p-0 px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <TabsList className="-mx-4 flex h-auto snap-x scroll-px-4 justify-start gap-2 overflow-x-auto bg-transparent p-0 px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
             {categories.map((category) => (
               <TabsTrigger
                 key={category.name}
                 value={category.name}
                 onClick={(e) => e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" })}
-                className="group shrink-0 snap-start rounded-full border border-foreground/10 bg-muted/40 px-4 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-glow-sm"
+                className="group min-h-11 shrink-0 snap-start rounded-full sm:min-h-0 border border-foreground/10 bg-muted/40 px-4 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-glow-sm"
                 data-testid={`tab-category-${category.name.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 {category.name !== "All" && (
@@ -364,80 +366,13 @@ export default function TopicsPage() {
               </Card>
             ))}
           </div>
+        ) : shelves ? (
+          <div className="mb-12 space-y-12">
+            {shelves.map((group) => <TopicShelf key={group.field} group={group} renderCard={renderCard} />)}
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-            {filteredTopics.map((topic) => (
-              <Link
-                key={topic.id}
-                href={`/topic/${topic.slug}`}
-                className="block"
-                data-testid={`card-topic-${topic.slug}`}
-              >
-              <Card
-                className="card-hover group cursor-pointer border-card-border h-full overflow-hidden"
-              >
-                <TopicCover
-                  slug={topic.slug}
-                  category={topic.category}
-                  className="h-24 border-b border-card-border transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <CategoryBadge category={topic.category} />
-                      {topic.isSample && (
-                        <Badge variant="outline" className="text-xs">Sample</Badge>
-                      )}
-                      {topic.userId === user?.id && (
-                        <Badge variant="default" className="text-xs flex items-center gap-1">
-                          <Star className="h-3 w-3" />
-                          Mine
-                        </Badge>
-                      )}
-                    </div>
-                    {topic.difficulty && (
-                      <Badge className={`text-xs ${difficultyColors[topic.difficulty.toLowerCase()] || ""}`}>
-                        {topic.difficulty}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <h3 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
-                    {cleanLessonTitle(topic.title)}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                    {topic.description}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      <span>{formatTime(topic.estimatedMinutes)}</span>
-                    </div>
-                    <div className="flex items-center gap-1" title="Reference sheet available">
-                      <FileText className="h-3.5 w-3.5 text-primary" />
-                      <span>Sheet</span>
-                    </div>
-                    {(topic as any).confidenceScore != null && (topic as any).hasValidation && (
-                      <div className="flex items-center gap-1" title={`AI Confidence: ${(topic as any).confidenceScore}%`}>
-                        {(topic as any).confidenceScore >= 90 ? (
-                          <>
-                            <Shield className="h-3.5 w-3.5 text-green-500" />
-                            <span className="text-green-600 dark:text-green-400">Verified</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="h-3.5 w-3.5 text-blue-500" />
-                            <span className="text-blue-600 dark:text-blue-400">AI Crafted</span>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-              </Link>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-12">
+            {filteredTopics.map(renderCard)}
           </div>
         )}
 
