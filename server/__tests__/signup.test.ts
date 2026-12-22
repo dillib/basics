@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const execute = vi.hoisted(() => vi.fn());
-vi.mock('../db', () => ({ db: { execute } }));
-
+import { db } from '../db';
 import { claimQuiz, countStep, signinStep, signupSummary } from '../signup';
 import { safePath, signIn, takeQuizToSave, takeReturnPath } from '../../client/src/lib/signIn';
 
+// Stand in for the query itself, not with vi.mock('../db'): signupSummary loads the
+// module twice at once, and vitest 1.6 then hands the second caller the real one.
+const execute = vi.spyOn(db as any, 'execute') as any;
 beforeEach(() => { execute.mockReset(); });
 
 describe('signup steps', () => {
