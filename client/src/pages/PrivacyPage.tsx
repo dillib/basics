@@ -3,7 +3,7 @@ import { Separator } from "@/components/ui/separator";
 import Footer from "@/components/Footer";
 
 export default function PrivacyPage() {
-  const lastUpdated = "December 1, 2024";
+  const lastUpdated = "December 21, 2026";
 
   return (
     <div className="min-h-screen bg-background">
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
                 </p>
                 <ul className="list-disc pl-6 text-muted-foreground space-y-2">
                   <li><strong>Service Providers:</strong> Third parties that help us operate the Service (e.g., Stripe for payments, hosting providers)</li>
-                  <li><strong>AI Providers:</strong> We send topic queries to Google's Gemini AI to generate content. These queries do not include personally identifiable information</li>
+                  <li><strong>AI Providers:</strong> We send topic queries and tutor questions to Google's Gemini AI to generate content. If Gemini is unavailable, we send them to Anthropic's Claude AI instead, except in the kids' tutor and test prep. We do not add your name, email or account details</li>
                   <li><strong>Legal Requirements:</strong> When required by law, court order, or government request</li>
                   <li><strong>Business Transfers:</strong> In connection with a merger, acquisition, or sale of assets</li>
                 </ul>

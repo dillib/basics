@@ -9,7 +9,7 @@ BasicsTutor aims to be the world's leading AI tutoring platform for the next 25 
 Six rules every change should respect:
 
 1. **Durable architecture.** Boring, well-known parts. Every outside service sits behind one module with an off switch and a fallback.
-2. **No load-bearing dying API.** AI calls go through `server/llm.ts` by task, never straight to one vendor, so a provider can be swapped in one file. Known exception: today Gemini is the only text model, with no fallback (see docs/VISION.md).
+2. **No load-bearing dying API.** AI calls go through `server/llm.ts` by task, never straight to one vendor, so a provider can be swapped in one file. Gemini answers first and Claude is the backup; the kids' tutor, test prep and nightly jobs have no backup yet (see docs/VISION.md).
 3. **Own the curriculum, data and learner model.** Content and learner history live in our database. Changing AI providers never loses either.
 4. **Trust and safety.** Many learners are children. Lessons pass the publish gate, show checkable sources, and are checked by a different model family than the writer when possible.
 5. **Measurable learning outcomes.** Name the learning outcome a change moves and how it is measured.

@@ -60,7 +60,9 @@ services:
 
       # Optional: when set, concept-animation scenes are written by Claude
       # Opus 5.5 instead of Gemini (server/visuals.ts). ~1 cent per scene,
-      # generated once per principle and cached in the DB.
+      # generated once per principle and cached in the DB. The same key also
+      # turns on the backup text model used when Gemini is down
+      # (server/llm-backup.ts); set LLM_BACKUP=off to turn only that off.
       - key: ANTHROPIC_API_KEY
         sync: false
 
