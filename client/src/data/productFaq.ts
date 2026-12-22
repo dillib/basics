@@ -10,7 +10,7 @@ export const PRODUCT_AREAS: { href: string; name: string; blurb: string }[] = [
   { href: "/homework", name: "Homework help", blurb: "Snap or type a problem and work it out step by step, kindergarten to grade 12." },
   { href: "/test-prep", name: "Test prep", blurb: "Paste practice questions and learn the ideas they test, with hints and answers." },
   { href: "/tutor", name: "Tutor for kids", blurb: "A patient one-on-one tutor for math, reading and writing, kindergarten to grade 8." },
-  { href: "/worksheets", name: "Math worksheets", blurb: "Free printable worksheets with answer keys: GCF, LCM, grade 3 and grade 6 math." },
+  { href: "/worksheets", name: "Math worksheets", blurb: "Free worksheets for kindergarten to grade 8. Print them with answer keys or play online." },
 ];
 
 export const PRODUCT_FAQ: Record<string, { q: string; a: string }[]> = {

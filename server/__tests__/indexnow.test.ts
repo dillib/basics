@@ -44,7 +44,8 @@ describe('IndexNow deploy-time announcement', () => {
   });
 
   it('uses the real worksheet list by default', () => {
-    const paths = recentSitePages([], at(HUB_PAGES_UPDATED));
+    const newest = WORKSHEETS.map((w) => w.updated).sort().at(-1)!;
+    const paths = recentSitePages([], at(newest));
     expect(paths[0]).toBe('/worksheets');
     expect(paths).toContain('/worksheets/gcf');
   });
