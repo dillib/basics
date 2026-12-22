@@ -24,7 +24,7 @@ export default function HomeworkPage() {
         title={<>Stuck on homework? <span className="text-brand-emphasis">Work it out, step by step.</span></>}
         subtitle="Snap a photo of your homework or type the question. Your tutor guides you through each problem with questions and hints, so you understand it, not just finish it."
       />
-      <main className="container mx-auto max-w-3xl px-4 pb-16">
+      <main className="container mx-auto max-w-3xl px-4 pb-16 pt-12">
         <HomeworkForm />
 
         {recent.length > 0 && (
