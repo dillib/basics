@@ -12,6 +12,8 @@
  *   3. rewrite with the confirmed problems as revision notes, fact-check it,
  *      and keep it only if it scores at least as well as the old version,
  *   4. snapshot the old version first (one-click restore in Admin > Feedback).
+ * Then the goals agent runs (server/goals-agent.ts): approved work nightly,
+ * goal numbers and proposals once a week.
  * Then emails REPORT_EMAIL what changed and why.
  *
  * Bounded spend: at most HEAL_MAX_TRIAGE triages (default 10, ~1-3 cents
@@ -22,17 +24,15 @@
  *   HEAL_DRY_RUN=true npm run heal:topics   # triage + report only, change nothing
  */
 import { storage } from "./storage";
-import { generateTopicContent, validateTopicContent, triageTopicFeedback, type FeedbackTriage } from "./ai";
+import { triageTopicFeedback, type FeedbackTriage } from "./ai";
 import { researchTopic } from "./research";
 import { overBudget } from "./ai-spend";
-import { withModeration } from "./moderation";
-import { applyTopicContent } from "./topic-content";
-import { reviewLesson } from "./safety";
-import { selectHealCandidates, acceptRewrite, type HealCandidate } from "./self-heal";
+import { rewriteLesson } from "./rewrite-lesson";
+import { goalsHtml, runGoalsAgent } from "./goals-agent";
+import { selectHealCandidates, type HealCandidate } from "./self-heal";
 import { sendEmail } from "./email";
 import { pool } from "./db";
 import { improveLessons, type ImproveOutcome } from "./lesson-qa";
-import type { Level } from "@shared/levels";
 
 const MAX_TRIAGE = Math.max(0, parseInt(process.env.HEAL_MAX_TRIAGE || "10", 10));
 const MAX_REWRITES = Math.max(0, parseInt(process.env.HEAL_MAX_REWRITES || "5", 10));
@@ -75,29 +75,11 @@ async function healOne(c: HealCandidate, rewritesLeft: () => number): Promise<Ou
   if (DRY_RUN) return { kind: "would-rewrite", triage };
   if (rewritesLeft() <= 0) return { kind: "skipped-limit" };
 
-  const level = ((topic.level as Level | null) || "adult") as Level;
-  const content = await generateTopicContent(topic.title, level, { revisionNotes: triage.fixNotes, research });
-  const validation = await validateTopicContent(topic.title, content);
-  const oldScore = topic.confidenceScore ?? null;
-  const newScore = validation.overallConfidence;
-
-  if (!acceptRewrite(oldScore, newScore)) {
-    console.log(`[Heal] "${topic.title}": rewrite scored ${newScore} vs old ${oldScore ?? "n/a"} -- kept the old version.`);
+  const { replaced, why, oldScore, newScore } = await rewriteLesson(topic, triage.fixNotes, `self-heal: ${triage.reason}`, research);
+  if (!replaced) {
+    console.log(`[Heal] "${topic.title}": kept the old version; ${why}.`);
     return { kind: "kept-old", triage, oldScore, newScore };
   }
-  // A rewrite must pass the same publish gate as a new lesson, or the
-  // current version stays.
-  const review = await reviewLesson({ title: topic.title, level, description: content.description, shortAnswer: content.shortAnswer, principles: content.principles, practicalSteps: content.practicalSteps, confidenceScore: newScore, research: content.research });
-  if (!review.publish) {
-    console.warn(`[Heal] "${topic.title}": rewrite failed the publish gate (${review.reasons.join("; ")}) -- kept the old version.`);
-    return { kind: "kept-old", triage, oldScore, newScore };
-  }
-
-  await applyTopicContent(topic, content, {
-    reason: `self-heal: ${triage.reason}`.slice(0, 1000),
-    confidenceScore: newScore,
-    validationData: withModeration(validation, review),
-  });
   return { kind: "rewritten", triage, oldScore, newScore };
 }
 
@@ -174,7 +156,13 @@ async function main() {
   } catch (err) {
     console.error("[LessonQA] learn step failed:", err);
   }
-  if (!rows.length && !learned.length) return;
+  let goals = "";
+  try {
+    goals = goalsHtml(await runGoalsAgent({ dryRun: DRY_RUN }), SITE);
+  } catch (err) {
+    console.error("[Goals] agent failed:", err);
+  }
+  if (!rows.length && !learned.length && !goals) return;
 
   const recipient = process.env.REPORT_EMAIL;
   if (!recipient) {
@@ -183,8 +171,8 @@ async function main() {
   }
   await sendEmail({
     to: recipient,
-    subject: `BasicsTutor self-heal: ${rewrites} rewritten, ${rows.length - rewrites} reviewed, ${learned.length} improved from questions`,
-    html: (rows.length ? reportHtml(rows) : "") + learnedHtml(learned),
+    subject: `BasicsTutor agents: ${rewrites} rewritten, ${rows.length - rewrites} reviewed, ${learned.length} improved from questions${goals ? ", goals update" : ""}`,
+    html: goals + (rows.length ? reportHtml(rows) : "") + learnedHtml(learned),
   });
   console.log(`[Heal] Report sent to ${recipient}.`);
 }

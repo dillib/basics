@@ -369,7 +369,9 @@ interface GeneratedQuestion {
 
 export async function generateQuizQuestions(
   topicTitle: string, 
-  principles: Principle[]
+  principles: Principle[],
+  /** Ideas to test for sure, e.g. ones this learner got wrong before (server/learning.ts). */
+  focus: string[] = [],
 ): Promise<GeneratedQuestion[]> {
   const principlesSummary = principles.map((p, i) => 
     `${i + 1}. "${p.title}": ${p.explanation.substring(0, 200)}...`
@@ -388,7 +390,7 @@ The topic covers these principles:
 ${principlesSummary}
 
 Create 5 multiple-choice questions that test deep understanding (not just memorization).
-
+${focus.length ? `Include at least one question on each of these principles, asked in a fresh way: ${focus.slice(0, 3).map((f) => JSON.stringify(f)).join(", ")}.\n` : ""}
 Each question should:
 1. Test understanding of a fundamental principle
 2. Include 4 answer options (A, B, C, D)
@@ -621,6 +623,8 @@ export async function generateTutorResponse(
   principleContext: TutorPrincipleContext | undefined,
   history: TutorHistoryMessage[],
   userMessage: string,
+  /** What the learner has shown they know (tutorNote in server/learning.ts). */
+  learnerNote = "",
 ): Promise<string> {
   if (!validateInput(userMessage)) {
     throw new Error("Invalid input detected.");
@@ -640,7 +644,7 @@ export async function generateTutorResponse(
 You are the BasicsTutor AI Tutor — a friendly, encouraging guide who teaches using first principles thinking.
 
 ${focusContext}
-
+${learnerNote ? `\n${learnerNote}\n` : ""}
 Answer the learner's questions clearly and concisely (2-4 short paragraphs at most). Use analogies where they help. Build understanding from fundamentals rather than just stating facts.
 
 Stay on this topic. If a question is a reasonable tangent, answer briefly and tie it back to what they're studying. If it is clearly unrelated to the lesson (general chit-chat, coding help, an unrelated subject), do NOT answer it — in one sentence, say it's outside this lesson and suggest they search that as its own topic on BasicsTutor.`;

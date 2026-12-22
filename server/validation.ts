@@ -92,6 +92,15 @@ export const ReviewGradeSchema = z.object({
   quality: z.number().int().min(0).max(5),
 });
 
+export const ReviewAnswerSchema = z.object({
+  questionId: z.string().min(1).max(255),
+  answer: z.number().int().min(0).max(9),
+});
+
+export const ProposalDecisionSchema = z.object({
+  decision: z.enum(['approve', 'dismiss', 'done']),
+});
+
 export const ProgressUpdateSchema = z.object({
   principlesCompleted: z.number().int().min(0),
   totalPrinciples: z.number().int().min(0),

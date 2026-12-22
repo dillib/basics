@@ -22,7 +22,8 @@ export type LlmTask =
   | "clarify" | "quick_preview" | "source_check"
   | "test_prep_parse" | "test_prep_group" | "test_prep_prepare" | "test_prep_verify" | "test_prep_grade"
   | "kid_tutor_plan" | "kid_tutor_turn"
-  | "deep_dive" | "lesson_answer" | "lesson_faq" | "photo_queries" | "photo_check";
+  | "deep_dive" | "lesson_answer" | "lesson_faq" | "photo_queries" | "photo_check"
+  | "goals_plan";
 
 // Search: follow-up options and the instant preview (server/ai.ts, fastAI.ts).
 // Publish gate: the accuracy check (server/safety.ts). Test prep, kid tutor,
@@ -47,6 +48,7 @@ const ROUTES: Record<LlmTask, Provider[]> = {
   lesson_faq: ["gemini", "anthropic"],
   photo_queries: ["gemini", "anthropic"],
   photo_check: ["gemini"],
+  goals_plan: ["gemini", "anthropic"],
 };
 
 const GEMINI_MODEL = "gemini-2.5-flash";

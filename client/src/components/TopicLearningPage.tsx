@@ -32,6 +32,7 @@ import { isNotFoundError, retryUnlessNotFound } from "@/lib/httpErrors";
 import type { Topic, Principle, Progress as ProgressType, User } from "@shared/schema";
 import Quiz from "./Quiz";
 import { useAuth } from "@/hooks/useAuth";
+import LearnerNote from "./LearnerNote";
 import { useToast } from "@/hooks/use-toast";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useAppConfig } from "@/hooks/useAppConfig";
@@ -580,6 +581,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                 )}
               </div>
               <ShortAnswer answer={(topic as { shortAnswer?: string | null }).shortAnswer} principles={accessiblePrinciples} />
+              {isAuthenticated && <LearnerNote topicId={topic.id} />}
               <p className="text-lg text-muted-foreground mb-2"><InlineText text={topic.description} /></p>
               {adviceKind(topic.slug) && (
                 <p className="mb-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="text-advice-note">

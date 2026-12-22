@@ -20,6 +20,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import AdminFeedback from "@/components/admin/AdminFeedback";
+import AdminGoals from "@/components/admin/AdminGoals";
 import AdminTraffic from "@/components/admin/AdminTraffic";
 import AdminAccess, { errorText } from "@/components/admin/AdminAccess";
 import AdminWaitlist from "@/components/admin/AdminWaitlist";
@@ -1302,6 +1303,9 @@ export default function AdminPage() {
           <TabsTrigger value="overview" data-testid="tab-overview">
             Overview
           </TabsTrigger>
+          <TabsTrigger value="goals" data-testid="tab-goals">
+            Goals
+          </TabsTrigger>
           <TabsTrigger value="users" data-testid="tab-users">
             Users
           </TabsTrigger>
@@ -1335,6 +1339,10 @@ export default function AdminPage() {
 
         <TabsContent value="overview" id="overview">
           <AdminOverview />
+        </TabsContent>
+
+        <TabsContent value="goals" id="goals">
+          <AdminGoals />
         </TabsContent>
 
         <TabsContent value="users" id="users">

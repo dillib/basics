@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, XCircle, ArrowRight, RotateCcw, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface QuizQuestion {
   id: string;
@@ -67,6 +67,7 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
       const response = await apiRequest("POST", `/api/quiz/${quizData?.quiz.id}/complete`);
       return response.json();
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/learner/memory"] }),
   });
 
   useEffect(() => {
