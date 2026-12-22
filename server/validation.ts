@@ -57,6 +57,7 @@ export const SupportRequestUpdateSchema = z.object({
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional(),
   priority: z.enum(SUPPORT_PRIORITIES).optional(),
   resolvedAt: z.string().datetime().nullable().optional(),
+  assignedAdminId: z.string().min(1).max(255).nullable().optional(),
 }).strict();
 
 export const MessageSchema = z.object({

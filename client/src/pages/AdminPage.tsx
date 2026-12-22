@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -69,6 +69,7 @@ interface SupportRequestsResponse {
 }
 
 interface SupportRequestUpdates {
+  assignedAdminId?: string | null;
   status?: string;
   priority?: string;
   resolvedAt?: string | null;
@@ -107,7 +108,7 @@ function AdminOverview() {
           launch, when revenue is intentionally $0. Placed first. */}
       <div>
         <h3 className="text-sm font-medium text-muted-foreground mb-3">Growth (today · last 7 days)</h3>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">New Users</CardTitle>
@@ -144,19 +145,6 @@ function AdminOverview() {
                 {stats?.waitlistCount ?? 0}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Pro interest, total</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">All-Time</CardTitle>
-              <Crown className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-alltime-summary">
-                {stats?.totalUsers ?? 0} <span className="text-sm text-muted-foreground font-normal">users</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">{stats?.totalTopics ?? 0} topics generated</p>
             </CardContent>
           </Card>
         </div>
@@ -241,19 +229,19 @@ function AdminOverview() {
           </CardHeader>
           <CardContent className="space-y-2">
             <Button variant="outline" className="w-full justify-start" asChild>
-              <a href="#users">
+              <a href="#users" data-testid="quick-users">
                 <Users className="mr-2 h-4 w-4" />
                 Manage Users
               </a>
             </Button>
             <Button variant="outline" className="w-full justify-start" asChild>
-              <a href="#topics">
+              <a href="#topics" data-testid="quick-topics">
                 <BookOpen className="mr-2 h-4 w-4" />
                 Manage Topics
               </a>
             </Button>
             <Button variant="outline" className="w-full justify-start" asChild>
-              <a href="#revenue">
+              <a href="#revenue" data-testid="quick-revenue">
                 <TrendingUp className="mr-2 h-4 w-4" />
                 View Revenue
               </a>
@@ -875,9 +863,12 @@ function AdminSupport() {
 
   const updateRequestMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: SupportRequestUpdates }) => {
-      return apiRequest('PATCH', `/api/admin/support/${id}`, updates);
+      const response = await apiRequest('PATCH', `/api/admin/support/${id}`, updates);
+      return (await response.json()) as SupportRequest;
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      // Show the new values in the open ticket too.
+      setSelectedRequest((open) => (open?.id === updated.id ? updated : open));
       queryClient.invalidateQueries({ queryKey: ['/api/admin/support'] });
       refetch();
       toast({ title: "Request updated", description: "The support request has been updated." });
@@ -1218,7 +1209,25 @@ function AdminSupport() {
   );
 }
 
+const TABS = ["overview", "goals", "users", "topics", "revenue", "support", "feedback", "traffic", "waitlist", "merch", "access"];
+
+/** The open tab lives in the address (/admin#users), so links, reload and Back all work. */
+function useHashTab() {
+  const read = () => {
+    const hash = window.location.hash.slice(1);
+    return TABS.includes(hash) ? hash : "overview";
+  };
+  const [tab, setTab] = useState(read);
+  useEffect(() => {
+    const sync = () => setTab(read());
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  return [tab, (next: string) => { window.location.hash = next; }] as const;
+}
+
 export default function AdminPage() {
+  const [tab, openTab] = useHashTab();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -1298,7 +1307,7 @@ export default function AdminPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-6">
+      <Tabs value={tab} onValueChange={openTab} className="space-y-6">
         <TabsList className="flex h-auto w-full max-w-5xl flex-wrap justify-start">
           <TabsTrigger value="overview" data-testid="tab-overview">
             Overview
@@ -1337,48 +1346,48 @@ export default function AdminPage() {
           )}
         </TabsList>
 
-        <TabsContent value="overview" id="overview">
+        <TabsContent value="overview">
           <AdminOverview />
         </TabsContent>
 
-        <TabsContent value="goals" id="goals">
+        <TabsContent value="goals">
           <AdminGoals />
         </TabsContent>
 
-        <TabsContent value="users" id="users">
+        <TabsContent value="users">
           <AdminUsers canManageAdmins={adminCheck.isOwner === true} />
         </TabsContent>
 
-        <TabsContent value="topics" id="topics">
+        <TabsContent value="topics">
           <AdminTopics />
         </TabsContent>
 
-        <TabsContent value="revenue" id="revenue">
+        <TabsContent value="revenue">
           <AdminRevenue />
         </TabsContent>
 
-        <TabsContent value="support" id="support">
+        <TabsContent value="support">
           <AdminSupport />
         </TabsContent>
 
-        <TabsContent value="feedback" id="feedback">
+        <TabsContent value="feedback">
           <AdminFeedback />
         </TabsContent>
 
-        <TabsContent value="traffic" id="traffic">
+        <TabsContent value="traffic">
           <AdminTraffic />
         </TabsContent>
 
-        <TabsContent value="waitlist" id="waitlist">
+        <TabsContent value="waitlist">
           <AdminWaitlist />
         </TabsContent>
 
-        <TabsContent value="merch" id="merch">
+        <TabsContent value="merch">
           <AdminMerch />
         </TabsContent>
 
         {adminCheck.isOwner && (
-          <TabsContent value="access" id="access">
+          <TabsContent value="access">
             <AdminAccess />
           </TabsContent>
         )}
