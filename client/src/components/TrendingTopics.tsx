@@ -7,7 +7,7 @@ import { Link } from "wouter";
 import TopicCover from "./TopicCover";
 import { MetaLine } from "@/components/ui/meta-line";
 
-/** Anchor the home page's "Trending today" link points at (/topics#trending). */
+/** Anchor the home page's "Trending this week" link points at (/topics#trending). */
 export const TRENDING_ANCHOR = "trending";
 
 const formatTime = (minutes: number | null) => {
@@ -23,8 +23,8 @@ function useTrending() {
 }
 
 /**
- * Today's trending lessons, on the Topics page. Refreshed daily from real
- * search trends (server/refresh-trending-topics.ts). Bonus content, so it
+ * This week's trending lessons, on the Topics page. Refreshed every Monday from
+ * worldwide reading and searches (server/refresh-trending-topics.ts). Bonus content, so it
  * hides entirely when there is nothing trending yet.
  */
 export default function TrendingTopics() {
@@ -43,7 +43,7 @@ export default function TrendingTopics() {
   return (
     <section id={TRENDING_ANCHOR} aria-labelledby="trending-title" className="mb-12 scroll-mt-20" data-testid="section-trending">
       <h2 id="trending-title" className="text-xl font-semibold" data-testid="text-trending-title">
-        Trending today
+        Trending this week
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">What the world is searching for, explained.</p>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -87,9 +87,9 @@ export function TrendingLink() {
       <Link
         href={`/topics#${TRENDING_ANCHOR}`}
         className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        data-testid="link-trending-today"
+        data-testid="link-trending"
       >
-        Trending today
+        Trending this week
         <ArrowRight className="h-4 w-4" aria-hidden />
       </Link>
     </div>
