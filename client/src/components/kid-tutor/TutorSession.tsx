@@ -104,7 +104,7 @@ export default function TutorSession() {
     setStarting(true);
     setError(null);
     try {
-      const next = await startSession({ subject: s.subject, grade: s.grade, skill: s.skill, difficulty: s.effort ? nextDifficulty(s.effort) : "same" });
+      const next = await startSession({ subject: s.subject, grade: s.grade, mode: s.mode, skill: s.skill, difficulty: s.effort ? nextDifficulty(s.effort) : "same" });
       setLocation(`/tutor/${next.id}`);
     } catch (e) {
       setError((e as Error).message);

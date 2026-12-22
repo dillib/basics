@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FEEDBACK_REASONS } from "@shared/schema";
+import { SUPPORT_PRIORITIES } from "@shared/support";
 import type { Request, Response, NextFunction } from 'express';
 
 /**
@@ -15,7 +16,7 @@ export const SupportRequestSchema = z.object({
   type: z.enum(['support', 'bug', 'feature', 'feedback', 'billing', 'general', 'enterprise', 'other'], {
     errorMap: () => ({ message: 'Please select a valid request type' }),
   }),
-  priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
+  priority: z.enum(SUPPORT_PRIORITIES).default('normal'),
   subject: z.string().min(5, 'Subject must be at least 5 characters').max(200, 'Subject too long'),
   description: z.string().min(20, 'Description must be at least 20 characters').max(5000, 'Description too long'),
 });
@@ -54,7 +55,7 @@ export const UserUpdateSchema = z.object({
 
 export const SupportRequestUpdateSchema = z.object({
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional(),
-  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+  priority: z.enum(SUPPORT_PRIORITIES).optional(),
   resolvedAt: z.string().datetime().nullable().optional(),
 }).strict();
 

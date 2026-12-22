@@ -143,6 +143,7 @@ export default function HomeworkForm() {
         {busy && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
         Help me with my homework
       </Button>
+      {!busy && !text.trim() && !image && <p className="mt-2 text-sm text-muted-foreground">Add a photo or type a question first.</p>}
       {busy && <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">Reading your homework and working out the first problem, so your tutor can guide you…</p>}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       <p className="mt-4 text-xs text-muted-foreground">Please don't include your name, school or other personal details. Photos are read once and not kept.</p>

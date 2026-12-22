@@ -824,7 +824,7 @@ const priorityConfig: Record<string, { label: string; className: string }> = {
   low: { label: "Low", className: "text-muted-foreground" },
   normal: { label: "Normal", className: "text-foreground" },
   high: { label: "High", className: "text-orange-600 dark:text-orange-400" },
-  critical: { label: "Critical", className: "text-red-600 dark:text-red-400" },
+  urgent: { label: "Urgent", className: "text-red-600 dark:text-red-400" },
 };
 
 const typeConfig: Record<string, { label: string; icon: typeof MessageSquare }> = {
@@ -979,7 +979,7 @@ function AdminSupport() {
                   <SelectItem value="low">Low</SelectItem>
                   <SelectItem value="normal">Normal</SelectItem>
                   <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -1116,7 +1116,7 @@ function AdminSupport() {
                       <SelectItem value="low">Low</SelectItem>
                       <SelectItem value="normal">Normal</SelectItem>
                       <SelectItem value="high">High</SelectItem>
-                      <SelectItem value="critical">Critical</SelectItem>
+                      <SelectItem value="urgent">Urgent</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

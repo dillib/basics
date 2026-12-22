@@ -36,7 +36,7 @@ export default function QualityBadge({ topic, variant = "default", showFeedback 
   };
 
   const handleFeedback = () => {
-    window.location.href = `/support?topic=${topic.id}&type=feedback`;
+    window.location.href = `/support?topic=${topic.slug}&type=feedback`;
   };
 
   if (variant === "compact") {

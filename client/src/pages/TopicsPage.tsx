@@ -14,6 +14,7 @@ import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import GenerationProgress from "@/components/GenerationProgress";
 import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
+import { useAppConfig } from "@/hooks/useAppConfig";
 import TrendingTopics from "@/components/TrendingTopics";
 import TopicCard from "@/components/TopicCard";
 import TopicShelf from "@/components/TopicShelf";
@@ -33,6 +34,7 @@ export default function TopicsPage() {
     if (hubField) setSelectedCategory(hubField);
   }, [hubField]);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const { monetizationEnabled } = useAppConfig();
   const [location] = useLocation();
   const [newTopicTitle, setNewTopicTitle] = useState(() => {
     // Check if there's a topic parameter in the URL
@@ -84,12 +86,13 @@ export default function TopicsPage() {
       const c = canonicalCategory(t.category);
       counts.set(c, (counts.get(c) ?? 0) + 1);
     }
-    const present = CANONICAL_ORDER.filter((c) => counts.has(c));
+    // The chosen subject stays in the row even at 0, so it can be seen and undone.
+    const present = CANONICAL_ORDER.filter((c) => counts.has(c) || c === selectedCategory);
     return [
       { name: "All", count: searchAndSource.length },
-      ...present.map((name) => ({ name, count: counts.get(name)! })),
+      ...present.map((name) => ({ name, count: counts.get(name) ?? 0 })),
     ];
-  }, [searchAndSource]);
+  }, [searchAndSource, selectedCategory]);
 
   const generateTopicMutation = useMutation({
     mutationFn: async ({ title, level }: { title: string; level: Level }) => {
@@ -298,25 +301,31 @@ export default function TopicsPage() {
             the main library, and out of the way while searching. */}
         {!hubField && !searchQuery && <TrendingTopics />}
 
-        <div className="mb-6">
-          <p className="text-sm font-medium text-muted-foreground mb-3">Show</p>
-          <Tabs value={sourceFilter} onValueChange={(val) => setSourceFilter(val as SourceFilter)} className="w-full">
-            <TabsList className="bg-transparent gap-2">
-              <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-all">
-                All lessons
-              </TabsTrigger>
-              <TabsTrigger value="samples" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-samples">
-                Samples
-              </TabsTrigger>
-              {user && (
-                <TabsTrigger value="mine" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-mine">
-                  <Star className="h-4 w-4 mr-2" />
-                  My lessons
+        {/* Only when there is a real choice: "Free lessons" means nothing while
+            everything is free, and "My lessons" needs an account. */}
+        {(user || monetizationEnabled) && (
+          <div className="mb-6">
+            <p className="text-sm font-medium text-muted-foreground mb-3">Show</p>
+            <Tabs value={sourceFilter} onValueChange={(val) => setSourceFilter(val as SourceFilter)} className="w-full">
+              <TabsList className="bg-transparent gap-2">
+                <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-all">
+                  All lessons
                 </TabsTrigger>
-              )}
-            </TabsList>
-          </Tabs>
-        </div>
+                {monetizationEnabled && (
+                  <TabsTrigger value="samples" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-samples">
+                    Free lessons
+                  </TabsTrigger>
+                )}
+                {user && (
+                  <TabsTrigger value="mine" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground" data-testid="tab-source-mine">
+                    <Star className="h-4 w-4 mr-2" />
+                    My lessons
+                  </TabsTrigger>
+                )}
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
 
         <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="mb-8">
           <p className="text-sm font-medium text-muted-foreground mb-3">Browse by subject</p>
@@ -382,7 +391,7 @@ export default function TopicsPage() {
               }
             </p>
             {topics.length > 0 && (
-              <Button variant="outline" onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}>
+              <Button variant="outline" onClick={() => { setSearchQuery(""); setSelectedCategory("All"); setSourceFilter("all"); }}>
                 Clear filters
               </Button>
             )}
