@@ -43,6 +43,7 @@ import { verifyUnsubscribe } from "./email-unsubscribe";
 import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
 import { accessFor, isOwnerEmail } from "./admin-access";
+import { adminListQuery } from "./admin-query";
 import { merchSummary, saveMerchRequest } from "./merch";
 import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
@@ -1424,12 +1425,17 @@ export async function registerRoutes(
       });
   });
 
-  app.get('/api/admin/users', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-      const limit = parseInt(req.query.limit) || 50;
-      const offset = parseInt(req.query.offset) || 0;
-      const users = await storage.getAllUsers(limit, offset);
-      const total = await storage.getUserCount();
+  app.get('/api/admin/users', isAuthenticated, isAdmin, async (req: Request, res) => {
+    try {
+      const { limit, offset, startDate, endDate } = adminListQuery(req.query);
+      const [users, total] = await Promise.all([
+        storage.getAllUsers(limit, offset, startDate, endDate),
+        storage.getUserCount(startDate, endDate),
+      ]);
       res.json({ users, total, limit, offset });
+    } catch (error) {
+      return handleError(error, res, 'Admin Users');
+    }
   });
 
   // Only owners (ADMIN_EMAILS) can give or remove admin access, and an
@@ -1492,12 +1498,17 @@ export async function registerRoutes(
       res.json(user);
   });
 
-  app.get('/api/admin/topics', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-      const limit = parseInt(req.query.limit) || 50;
-      const offset = parseInt(req.query.offset) || 0;
-      const topics = await storage.getAllTopics(limit, offset);
-      const total = await storage.getTopicCount();
+  app.get('/api/admin/topics', isAuthenticated, isAdmin, async (req: Request, res) => {
+    try {
+      const { limit, offset, startDate, endDate } = adminListQuery(req.query);
+      const [topics, total] = await Promise.all([
+        storage.getAllTopics(limit, offset, startDate, endDate),
+        storage.getTopicCount(startDate, endDate),
+      ]);
       res.json({ topics, total, limit, offset });
+    } catch (error) {
+      return handleError(error, res, 'Admin Topics');
+    }
   });
 
   app.patch('/api/admin/topics/:topicId', isAuthenticated, isAdmin, validate(TopicUpdateSchema), async (req: AuthenticatedRequest, res) => {
@@ -1609,13 +1620,17 @@ export async function registerRoutes(
     }
   });
 
-  app.get('/api/admin/support', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-      const limit = parseInt(req.query.limit) || 50;
-      const offset = parseInt(req.query.offset) || 0;
-      // Filters would be parsed here
-      const requests = await storage.getAllSupportRequests({}, limit, offset);
-      const total = await storage.getSupportRequestCount({});
+  app.get('/api/admin/support', isAuthenticated, isAdmin, async (req: Request, res) => {
+    try {
+      const { limit, offset, ...filters } = adminListQuery(req.query);
+      const [requests, total] = await Promise.all([
+        storage.getAllSupportRequests(filters, limit, offset),
+        storage.getSupportRequestCount(filters),
+      ]);
       res.json({ requests, total, limit, offset });
+    } catch (error) {
+      return handleError(error, res, 'Admin Support');
+    }
   });
   
   app.patch('/api/admin/support/:id', isAuthenticated, isAdmin, validate(SupportRequestUpdateSchema), async (req: AuthenticatedRequest, res) => {
@@ -1628,9 +1643,13 @@ export async function registerRoutes(
       }
   });
 
-  app.get('/api/admin/purchases', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-      const purchases = await storage.getAllTopicPurchases();
-      res.json({ purchases });
+  app.get('/api/admin/purchases', isAuthenticated, isAdmin, async (req: Request, res) => {
+    try {
+      const { limit, offset, startDate, endDate } = adminListQuery(req.query);
+      res.json({ purchases: await storage.getAllTopicPurchases(limit, offset, startDate, endDate), limit, offset });
+    } catch (error) {
+      return handleError(error, res, 'Admin Purchases');
+    }
   });
   
   app.get('/api/admin/admins', isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
