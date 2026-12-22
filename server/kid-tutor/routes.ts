@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import { checkRequest, lint } from "../safety";
 import { formLimiter, kidTutorLimiter, kidTutorStartLimiter } from "../security";
-import { KID_TUTOR_LIMITS, isGrade, isInterest, isSubject, type Difficulty, type PastProblem, type TutorMessage, type TutorMode } from "@shared/kid-tutor";
+import { KID_TUTOR_LIMITS, MAX_LIKES, isGrade, isInterest, isSubject, notProblemMessage, type Difficulty, type PastProblem, type TutorMessage, type TutorMode } from "@shared/kid-tutor";
 import { makePlan } from "./plan";
 import { newState, nextState, tutorTurn } from "./turn";
 import { createSession, getSession, saveTurn, toClient } from "./store";
@@ -57,7 +57,7 @@ export function registerKidTutorRoutes(app: Express): void {
     const text = typeof req.body?.text === "string" ? req.body.text.slice(0, KID_TUTOR_LIMITS.startChars) : "";
     const skill = typeof req.body?.skill === "string" ? req.body.skill.slice(0, 80) : undefined;
     const image = typeof req.body?.image === "string" ? req.body.image : undefined;
-    const interests = (Array.isArray(req.body?.interests) ? req.body.interests : []).filter(isInterest).slice(0, 3);
+    const interests = (Array.isArray(req.body?.interests) ? req.body.interests : []).filter(isInterest).slice(0, MAX_LIKES);
     const difficulty = (["easier", "same", "harder"] as const).find((d) => d === req.body?.difficulty) as Difficulty | undefined;
     const history = parseHistory(req.body?.history);
     if (image && !IMAGE.test(image)) return res.status(422).json({ message: "That photo couldn't be read. Try a PNG or JPG." });
@@ -70,7 +70,7 @@ export function registerKidTutorRoutes(app: Express): void {
     if (!plan) {
       // "notProblem": the page offers a lesson on what they typed instead.
       return text.trim() || image
-        ? res.status(422).json({ code: "not_problem", message: `That doesn't look like ${subject === "math" ? "a math problem" : subject === "reading" ? "something to read" : "a writing task"}. Type the question from your homework, or tap "Pick one for me".` })
+        ? res.status(422).json({ code: "not_problem", message: notProblemMessage(subject, mode) })
         : res.status(422).json({ message: "I couldn't get a problem ready just now. Please try again." });
     }
     const messages: TutorMessage[] = [{ role: "tutor", text: plan.opening }];

@@ -42,6 +42,25 @@ export const INTERESTS = ["animals", "space", "sports", "dinosaurs", "cooking", 
 export type Interest = (typeof INTERESTS)[number];
 export const isInterest = (v: unknown): v is Interest => typeof v === "string" && (INTERESTS as readonly string[]).includes(v);
 
+/** Most likes a child can pick. */
+export const MAX_LIKES = 3;
+/** Add or remove a like. A full list stays as it is: nothing is swapped out unasked. */
+export const toggleLike = (likes: Interest[], i: Interest): Interest[] =>
+  likes.includes(i) ? likes.filter((x) => x !== i) : likes.length < MAX_LIKES ? [...likes, i] : likes;
+
+/** What to say when the text or photo isn't something to work on. Only names controls that page has. */
+export function notProblemMessage(subject: Subject, mode: TutorMode): string {
+  const what: Record<Subject, string> = {
+    math: "a math problem",
+    reading: "something to read",
+    writing: "a writing assignment",
+    science: "a science question",
+    social_studies: "a social studies question",
+  };
+  const next = mode === "homework" ? "Type the question from your homework, or add a photo of it." : "Type it again, add a photo, or let your tutor make one for you.";
+  return `That doesn't look like ${what[subject]}. ${next}`;
+}
+
 /** How a finished problem went, from the misses along the way. */
 export type Effort = "easy" | "just_right" | "hard";
 export const effortFor = (misses: number): Effort => (misses === 0 ? "easy" : misses <= 3 ? "just_right" : "hard");

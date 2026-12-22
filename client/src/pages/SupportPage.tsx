@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -22,7 +22,6 @@ import type { SupportRequest } from "@shared/schema";
 const supportSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   type: z.enum(["support", "bug", "feature", "feedback"], { required_error: "Please select a type" }),
-  priority: z.enum(["low", "normal", "high", "critical"]).optional(),
   subject: z.string().min(5, "Subject must be at least 5 characters"),
   description: z.string().min(20, "Please provide more details (at least 20 characters)"),
 });
@@ -34,7 +33,7 @@ const requestTypes = [
   { value: "bug", label: "Report a Bug", icon: Bug, description: "Something isn't working correctly" },
   { value: "feature", label: "Feature Request", icon: Lightbulb, description: "Suggest a new feature or improvement" },
   { value: "feedback", label: "General Feedback", icon: MessageSquare, description: "Share your thoughts with us" },
-];
+] as const;
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive"; icon: typeof Clock }> = {
   open: { label: "Open", variant: "default", icon: Clock },
@@ -43,28 +42,31 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   closed: { label: "Closed", variant: "outline", icon: CheckCircle2 },
 };
 
-const priorityConfig: Record<string, { label: string; className: string }> = {
-  low: { label: "Low", className: "text-muted-foreground" },
-  normal: { label: "Normal", className: "text-foreground" },
-  high: { label: "High", className: "text-orange-600 dark:text-orange-400" },
-  critical: { label: "Critical", className: "text-red-600 dark:text-red-400" },
-};
-
 export default function SupportPage() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
 
+  // "Report an issue" on a lesson links here with ?type= and ?topic= filled in.
+  const [link] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return { type: q.get("type"), topic: q.get("topic")?.replace(/[^a-z0-9-]/gi, "").slice(0, 200) || null };
+  });
+
   const form = useForm<SupportFormData>({
     resolver: zodResolver(supportSchema),
     defaultValues: {
       email: user?.email || "",
-      type: undefined,
-      priority: "normal",
-      subject: "",
+      type: requestTypes.find((t) => t.value === link.type)?.value,
+      subject: link.topic ? "Feedback on a lesson" : "",
       description: "",
     },
   });
+
+  // The account loads after the form does; fill the email in unless they've typed one.
+  useEffect(() => {
+    if (user?.email && !form.getValues("email")) form.setValue("email", user.email);
+  }, [user?.email, form]);
 
   const { data: myRequests, isLoading: requestsLoading } = useQuery<SupportRequest[]>({
     queryKey: ['/api/support/mine'],
@@ -73,7 +75,8 @@ export default function SupportPage() {
 
   const submitMutation = useMutation({
     mutationFn: async (data: SupportFormData) => {
-      return apiRequest('POST', '/api/support', data);
+      const description = link.topic ? `${data.description}\n\nLesson: /topic/${link.topic}` : data.description;
+      return apiRequest('POST', '/api/support', { ...data, description });
     },
     onSuccess: () => {
       setIsSubmitted(true);
@@ -136,14 +139,14 @@ export default function SupportPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <PageHero compact eyebrow="Support" title="Support & feedback" subtitle="Report a problem, request a topic, or suggest an idea. Every request gets read." titleTestId="text-support-title" />
+      <PageHero compact eyebrow="Support" title="Support & feedback" subtitle="Get help, report a problem or suggest an idea. Every request gets read." titleTestId="text-support-title" />
       <div className="container mx-auto px-4 py-12">
         <div className="max-w-4xl mx-auto">
 
           <Tabs defaultValue="submit" className="space-y-6">
             <TabsList className="grid w-full grid-cols-2 max-w-md mx-auto">
               <TabsTrigger value="submit" data-testid="tab-submit-request">Submit Request</TabsTrigger>
-              <TabsTrigger value="history" data-testid="tab-request-history" disabled={!isAuthenticated}>
+              <TabsTrigger value="history" data-testid="tab-request-history">
                 My Requests {isAuthenticated && myRequests && myRequests.length > 0 && `(${myRequests.length})`}
               </TabsTrigger>
             </TabsList>
@@ -209,30 +212,6 @@ export default function SupportPage() {
 
                           <FormField
                             control={form.control}
-                            name="priority"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Priority</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger data-testid="select-support-priority">
-                                      <SelectValue placeholder="Select priority" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="low">Low - No rush</SelectItem>
-                                    <SelectItem value="normal">Normal</SelectItem>
-                                    <SelectItem value="high">High - Affecting my work</SelectItem>
-                                    <SelectItem value="critical">Critical - Urgent issue</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
                             name="subject"
                             render={({ field }) => (
                               <FormItem>
@@ -255,6 +234,7 @@ export default function SupportPage() {
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Description</FormLabel>
+                                {link.topic && <p className="text-sm text-muted-foreground">About the lesson: {link.topic.replace(/-/g, " ")}</p>}
                                 <FormControl>
                                   <Textarea
                                     placeholder="Please provide as much detail as possible..."
@@ -314,25 +294,10 @@ export default function SupportPage() {
 
                   <Card className="border-card-border">
                     <CardHeader>
-                      <CardTitle className="text-lg">Response Times</CardTitle>
+                      <CardTitle className="text-lg">When you'll hear back</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-3 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Critical</span>
-                        <span className="font-medium">Within 4 hours</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">High</span>
-                        <span className="font-medium">Within 24 hours</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Normal</span>
-                        <span className="font-medium">Within 48 hours</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Low</span>
-                        <span className="font-medium">Within 1 week</span>
-                      </div>
+                    <CardContent className="text-sm text-muted-foreground">
+                      We usually reply by email within 24 to 48 hours.
                     </CardContent>
                   </Card>
                 </div>
@@ -364,11 +329,10 @@ export default function SupportPage() {
                     <div className="space-y-4">
                       {myRequests.map((request) => {
                         const status = statusConfig[request.status || 'open'];
-                        const priority = priorityConfig[request.priority || 'normal'];
                         return (
                           <div
                             key={request.id}
-                            className="border rounded-lg p-4 hover-elevate cursor-pointer"
+                            className="border rounded-lg p-4"
                             data-testid={`card-request-${request.id}`}
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
@@ -377,9 +341,6 @@ export default function SupportPage() {
                                 <Badge variant={status.variant} className="text-xs">
                                   {status.label}
                                 </Badge>
-                                <span className={`text-xs ${priority.className}`}>
-                                  {priority.label}
-                                </span>
                               </div>
                             </div>
                             <p className="text-sm text-muted-foreground line-clamp-2 mb-3">

@@ -120,7 +120,7 @@ export default function AccountPage() {
       }
     } else {
       await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied", description: "Referral link copied to clipboard" });
+      toast({ title: "Link copied", description: "Paste it to share BasicsTutor with a friend." });
     }
   };
 
@@ -364,7 +364,7 @@ export default function AccountPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Button variant="outline" onClick={handleShare} data-testid="button-share-refer">
                     <Share2 className="h-4 w-4 mr-2" />
-                    Share & Refer
+                    Share BasicsTutor
                   </Button>
                   <Button variant="outline" onClick={() => setShowFeatureDialog(true)} data-testid="button-feature-request">
                     <MessageSquare className="h-4 w-4 mr-2" />

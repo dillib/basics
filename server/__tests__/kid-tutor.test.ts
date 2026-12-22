@@ -1,3 +1,4 @@
+import { toggleLike } from '@shared/kid-tutor';
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import express from 'express';
 import http from 'http';
@@ -241,6 +242,25 @@ describe('kid tutor: remembering the child', () => {
   it('passes likes, history and difficulty to the planner, dropping unknown likes', async () => {
     await post('/api/kid-tutor', { subject: 'math', grade: 3, skill: 'regrouping', difficulty: 'harder', interests: ['space', 'hacking'], history: [{ skill: 'regrouping', effort: 'easy' }] });
     expect(makePlan).toHaveBeenCalledWith(expect.objectContaining({ interests: ['space'], difficulty: 'harder', history: [{ skill: 'regrouping', effort: 'easy' }] }));
+  });
+});
+
+describe('start form rules', () => {
+  it('keeps a full list of likes as it is instead of swapping one out', () => {
+    expect(toggleLike(['space'], 'art')).toEqual(['space', 'art']);
+    expect(toggleLike(['space', 'art'], 'space')).toEqual(['art']);
+    expect(toggleLike(['space', 'art', 'music'], 'nature')).toEqual(['space', 'art', 'music']);
+    expect(toggleLike(['space', 'art', 'music'], 'art')).toEqual(['space', 'music']);
+  });
+
+  it("names the subject and only offers what the page has when it isn't a problem", async () => {
+    makePlan.mockResolvedValue(null);
+    const hw = await (await post('/api/kid-tutor', { subject: 'science', grade: 6, text: 'hello there', mode: 'homework' })).json();
+    expect(hw.code).toBe('not_problem');
+    expect(hw.message).toContain('a science question');
+    expect(hw.message).not.toMatch(/make one|pick one/i);
+    const tutor = await (await post('/api/kid-tutor', { subject: 'math', grade: 3, text: 'hello there' })).json();
+    expect(tutor.message).toContain('let your tutor make one');
   });
 });
 

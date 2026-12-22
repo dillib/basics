@@ -92,7 +92,8 @@ export default function HelpPage() {
 
           <div className="space-y-8">
             {filteredCategories
-              .filter(cat => !selectedCategory || cat.id === selectedCategory)
+              // A search looks everywhere, so the count above always matches the list.
+              .filter(cat => searchQuery || !selectedCategory || cat.id === selectedCategory)
               .map((category) => (
                 <Card key={category.id} className="border-card-border" data-testid={`section-${category.id}`}>
                   <CardHeader>

@@ -257,7 +257,6 @@ export default function ContactPage() {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   <p>We typically respond within 24-48 hours during business days.</p>
-                  <p className="mt-2">For urgent billing issues, please include "URGENT" in your subject.</p>
                 </CardContent>
               </Card>
 
