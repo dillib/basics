@@ -95,7 +95,7 @@ export async function checkRequest(text: string, opts: { level?: Level; kind?: "
   if (cat.choice !== "safe" && cat.confidence >= THRESHOLDS.medium) return { allowed: false, category: cat.choice, message: BLOCKED_MESSAGE };
   const kidOk = (r.answers as { kid_ok?: { noul: number } }).kid_ok;
   if (kidOk && kidOk.noul < 0.25) {
-    return { allowed: false, category: "not_for_kids", message: "That one isn't available at the Kids level. Try the Teens or Adults version, or another topic." };
+    return { allowed: false, category: "not_for_kids", message: "That one isn't available at the Kids level. Try the Teens or College & adults version, or another topic." };
   }
   return { allowed: true };
 }

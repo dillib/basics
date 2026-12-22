@@ -13,14 +13,14 @@ import Footer from "@/components/Footer";
 import { ProductFaq, MoreWaysToLearn } from "@/components/ProductFaq";
 import GenerationProgress from "@/components/GenerationProgress";
 import { canonicalCategory, CANONICAL_ORDER, fieldFromSlug } from "@/lib/categories";
-import { cn } from "@/lib/utils";
 import { useAppConfig } from "@/hooks/useAppConfig";
 import TrendingTopics from "@/components/TrendingTopics";
 import TopicCard from "@/components/TopicCard";
 import TopicShelf from "@/components/TopicShelf";
 import { groupByField } from "@/lib/topicGroups";
-import { LEVELS, LEVEL_LABELS, LEVEL_HINTS, type Level } from "@shared/levels";
-import { LEVEL_POINT } from "@/lib/levelColors";
+import type { Level } from "@shared/levels";
+import LevelPicker from "@/components/LevelPicker";
+import { loadLevel } from "@/lib/levelChoice";
 
 type SourceFilter = "all" | "samples" | "mine";
 
@@ -43,7 +43,7 @@ export default function TopicsPage() {
   });
   const [, setLocation] = useLocation();
   const [jobId, setJobId] = useState<string | null>(null);
-  const [genLevel, setGenLevel] = useState<Level>('adult');
+  const [genLevel, setGenLevel] = useState<Level>(loadLevel);
 
   // Scroll to top when page loads, unless a link asked for a section
   // (/topics#trending from the home page): that section scrolls itself.
@@ -235,34 +235,7 @@ export default function TopicsPage() {
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="text-sm font-medium text-muted-foreground">Explain it for</span>
-                  <div role="radiogroup" aria-label="Audience level" className="inline-grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
-                    {LEVELS.map((lv) => (
-                      <button
-                        key={lv}
-                        type="button"
-                        role="radio"
-                        aria-checked={genLevel === lv}
-                        onClick={() => setGenLevel(lv)}
-                        disabled={generateTopicMutation.isPending || !!jobId}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-md px-3.5 py-2.5 sm:py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-                          genLevel === lv
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        )}
-                        data-testid={`button-genlevel-${lv}`}
-                      >
-                        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${LEVEL_POINT[lv]}`} />
-                        {LEVEL_LABELS[lv]}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-xs text-muted-foreground" aria-live="polite">{LEVEL_HINTS[genLevel]}</span>
-                </div>
-              </div>
+              <LevelPicker value={genLevel} onChange={setGenLevel} disabled={generateTopicMutation.isPending || !!jobId} testIdPrefix="button-genlevel" />
 
               {/* Blank-box friction: one tap fills a good example. */}
               <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">

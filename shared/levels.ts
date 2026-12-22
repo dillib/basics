@@ -14,11 +14,18 @@ export const LEVEL_LABELS: Record<Level, string> = {
   adult: "Adults",
 };
 
-// Short blurbs for the UI selector.
+// What the pickers say. The top level is named for its difficulty, so students
+// know it's for them too. LEVEL_LABELS stays as is: titles and structured data use it.
+export const LEVEL_CHOICES: Record<Level, string> = {
+  ...LEVEL_LABELS,
+  adult: "College & adults",
+};
+
+/** Shown under each choice, always. */
 export const LEVEL_HINTS: Record<Level, string> = {
-  kid: "Ages ~6–10 · simplest words",
+  kid: "Ages 6–10",
   teen: "Middle & high school",
-  adult: "General / college+",
+  adult: "Full detail",
 };
 
 export function isLevel(v: unknown): v is Level {
