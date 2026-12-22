@@ -18,8 +18,9 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import { looksLikeQuestionSet } from "@/lib/pasteContent";
-import { LEVELS, LEVEL_LABELS, isLevel, type Level } from "@shared/levels";
-import { LEVEL_POINT } from "@/lib/levelColors";
+import { LEVEL_CHOICES, LEVEL_LABELS, isLevel, type Level } from "@shared/levels";
+import { loadLevel } from "@/lib/levelChoice";
+import LevelPicker from "./LevelPicker";
 import { emitHeroSignal } from "@/lib/heroSignals";
 import { cleanLessonTitle } from "@shared/lessonTitle";
 
@@ -72,8 +73,8 @@ export default function ProgressiveSearch() {
   // sits still for a while, so we also gently ease it forward (bounded, never
   // claiming completion) so it always feels alive.
   const [genProgress, setGenProgress] = useState(0);
-  // Audience level for the full lesson (Kids / Teens / Adults). Default adult.
-  const [level, setLevel] = useState<Level>('adult');
+  // Audience level for the full lesson (Kids / Teens / College & adults).
+  const [level, setLevel] = useState<Level>(loadLevel);
   const [errorMessage, setErrorMessage] = useState('Something went wrong');
   const [intake, setIntake] = useState<IntakeDecision | null>(null);
   const [loadingText, setLoadingText] = useState('Building a quick preview…');
@@ -722,28 +723,9 @@ export default function ProgressiveSearch() {
                   </div>
 
                   {/* Audience level selector — the same topic, pitched for a
-                      different age. Adults is the default. */}
+                      different reader. Starts on their last pick. */}
                   <div className="px-4 pt-4">
-                    <p className="text-xs font-medium text-muted-foreground mb-2 uppercase">Explain it for</p>
-                    <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/50 p-1">
-                      {LEVELS.map((lv) => (
-                        <button
-                          key={lv}
-                          type="button"
-                          onClick={() => setLevel(lv)}
-                          className={cn(
-                            "inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-colors",
-                            level === lv
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "text-muted-foreground hover:text-foreground"
-                          )}
-                          data-testid={`button-level-${lv}`}
-                        >
-                          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${LEVEL_POINT[lv]}`} />
-                          {LEVEL_LABELS[lv]}
-                        </button>
-                      ))}
-                    </div>
+                    <LevelPicker value={level} onChange={setLevel} testIdPrefix="button-level" />
                   </div>
 
                   {/* CTA — the action button (replaces the old key-points list) */}
@@ -758,7 +740,7 @@ export default function ProgressiveSearch() {
                     <p className="text-xs text-muted-foreground text-center mt-2">
                       {levelReady
                         ? 'Ready to learn'
-                        : `Generate the complete ${LEVEL_LABELS[level]} lesson with principles and a quiz`}
+                        : `Written for: ${LEVEL_CHOICES[level]}. Includes a quiz.`}
                     </p>
                   </div>
                 </div>
