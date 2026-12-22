@@ -1,6 +1,6 @@
 # BasicsTutor vision
 
-**Goal (Pranav, Dec 2026):** BasicsTutor is the world's leading AI tutoring platform for the next 25 years.
+**Goal (Pranav, Dec 2026):** BasicsTutor is the world's leading AI tutoring platform for the next 25 years, and it is AI-native: AI agents teach, check, measure and improve it every day, and people decide what matters.
 
 Twenty-five years is longer than any AI model, AI company or search engine ranking will last. So we build on what lasts: our own curriculum, our own learner data, proof that people learn, and a name people and AI assistants trust. Models are tools we swap; they are never the product.
 
@@ -21,8 +21,9 @@ No single AI company should be load-bearing. Every AI call goes through one prov
 
 - **Rule:** new AI calls go through `server/llm.ts` (task routes, where a second provider is a one-line fallback). No direct vendor SDK calls in feature code.
 - **Rule:** once a month, check the deprecation pages of every provider we use and log it in the factory log.
-- **Where we stand:** small tasks route through `server/llm.ts`. Other providers: Perplexity (research and sources, `server/research.ts`), TypeSafe Jev (safety decisions, optional), Anthropic (concept animations, optional).
-- **Known exception (accepted Dec 2026):** Gemini 2.5 Flash is the only text model. Every task in `server/llm.ts` has one provider and no fallback, and long lesson writing, validation and quizzes in `server/ai.ts` call Gemini directly. A Gemini outage or retirement would stop lesson writing and these tasks. Closing this gap (a second provider for the most important tasks, and moving `server/ai.ts` into `server/llm.ts`) is a queued proposal. Until then, the monthly deprecation check watches Gemini closely.
+- **Where we stand:** small tasks route through `server/llm.ts`. Other providers: Perplexity (research and sources, `server/research.ts`), TypeSafe Jev (safety decisions, optional), Anthropic (concept animations, and the backup text model in `server/llm-backup.ts`, optional).
+- **Backup (Dec 2026):** Gemini 2.5 Flash answers first. If it can't be reached, Claude takes over for lesson writing, fact checks, quizzes, the lesson tutor, search help, "Go deeper" and reader Q&A. Off switch: `LLM_BACKUP=off`. A request Gemini blocks for safety is never sent to the backup.
+- **Known exception:** the kids' tutor, test prep, photo checks and the nightly jobs still have only Gemini. The first three carry children's words, learners' papers or images, so giving them a second company needs Pranav's decision and a privacy policy change.
 
 ### 3. We own the curriculum, the data and the learner model
 

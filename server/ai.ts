@@ -4,7 +4,7 @@ import { type Level, LEVEL_LABELS } from "@shared/levels";
 import { adviceKind } from "@shared/advice";
 import { researchIfNeeded, formatResearchForPrompt, type ResearchBrief, type ResearchSource } from "./research";
 import { recordSpend } from "./ai-spend";
-import { generateJSON, costOf } from "./llm";
+import { generateJSON, costOf, withBackup } from "./llm";
 
 /** Record a Gemini call's tokens and cost in the spend ledger (server/ai-spend.ts). */
 function track(task: string, result: { response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } } }) {
@@ -265,10 +265,12 @@ For the mind map:
 - Add 1-2 key concepts per principle as child nodes (type: "concept")
 - Create edges showing relationships: topic->principles, principles->concepts, and cross-links between related principles`;
 
-  const result = await model.generateContent(prompt);
-  track("lesson_write", result);
-  const response = await result.response;
-  let text = response.text();
+  let text = await withBackup(
+    "lesson_write",
+    () => model.generateContent(prompt, { timeout: 150_000 }),
+    (result) => { track("lesson_write", result); return result.response.text(); },
+    { messages: [{ role: "user", content: `${prompt}\n\nReturn only the JSON, with no other text.` }], maxTokens: 16000, timeoutMs: 300_000 },
+  );
   
   // Remove markdown code blocks if present
   text = text.replace(/^```json\s*/, '').replace(/\s*```$/, '');
@@ -340,10 +342,12 @@ Return a JSON object with:
 
 Be rigorous but fair. Flag any potential inaccuracies or misleading statements. A confidence score of 80+ means the content is reliable for educational purposes.`;
 
-  const result = await model.generateContent(prompt);
-  track("fact_check", result);
-  const response = await result.response;
-  let text = response.text();
+  let text = await withBackup(
+    "fact_check",
+    () => model.generateContent(prompt, { timeout: 90_000 }),
+    (result) => { track("fact_check", result); return result.response.text(); },
+    { messages: [{ role: "user", content: `${prompt}\n\nReturn only the JSON, with no other text.` }], maxTokens: 8000, timeoutMs: 90_000 },
+  );
   
   // Remove markdown code blocks if present
   text = text.replace(/^```json\s*/, '').replace(/\s*```$/, '');
@@ -402,10 +406,12 @@ Return a JSON array of questions with this structure:
   }
 ]`;
 
-  const result = await model.generateContent(prompt);
-  track("quiz", result);
-  const response = await result.response;
-  let text = response.text();
+  let text = await withBackup(
+    "quiz",
+    () => model.generateContent(prompt, { timeout: 60_000 }),
+    (result) => { track("quiz", result); return result.response.text(); },
+    { messages: [{ role: "user", content: `${prompt}\n\nReturn only the JSON, with no other text.` }], maxTokens: 6000, timeoutMs: 90_000 },
+  );
   
   // Remove markdown code blocks if present
   text = text.replace(/^```json\s*/, '').replace(/\s*```$/, '');
@@ -629,13 +635,7 @@ export async function generateTutorResponse(
     ? `The learner opened this chat while studying the principle "${principleContext.title}" within the topic "${topicTitle}". For your reference, here's that principle's explanation:\n${principleContext.explanation}`
     : `The learner opened this chat while studying the topic "${topicTitle}".`;
 
-  const model = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    safetySettings,
-    // Hard ceiling on reply length. The prompt asks for 2-4 short paragraphs;
-    // this stops a pathological long answer from running up output-token cost.
-    generationConfig: { maxOutputTokens: 1024 },
-    systemInstruction: `${SYSTEM_INSTRUCTION_HEADER}
+  const systemInstruction = `${SYSTEM_INSTRUCTION_HEADER}
 
 You are the BasicsTutor AI Tutor — a friendly, encouraging guide who teaches using first principles thinking.
 
@@ -643,7 +643,15 @@ ${focusContext}
 
 Answer the learner's questions clearly and concisely (2-4 short paragraphs at most). Use analogies where they help. Build understanding from fundamentals rather than just stating facts.
 
-Stay on this topic. If a question is a reasonable tangent, answer briefly and tie it back to what they're studying. If it is clearly unrelated to the lesson (general chit-chat, coding help, an unrelated subject), do NOT answer it — in one sentence, say it's outside this lesson and suggest they search that as its own topic on BasicsTutor.`,
+Stay on this topic. If a question is a reasonable tangent, answer briefly and tie it back to what they're studying. If it is clearly unrelated to the lesson (general chit-chat, coding help, an unrelated subject), do NOT answer it — in one sentence, say it's outside this lesson and suggest they search that as its own topic on BasicsTutor.`;
+
+  const model = genAI.getGenerativeModel({
+    model: "gemini-2.5-flash",
+    safetySettings,
+    // Hard ceiling on reply length. The prompt asks for 2-4 short paragraphs;
+    // this stops a pathological long answer from running up output-token cost.
+    generationConfig: { maxOutputTokens: 1024 },
+    systemInstruction,
   });
 
   // Only the most recent turns — bounds per-message token cost so a long
@@ -661,8 +669,10 @@ Stay on this topic. If a question is a reasonable tangent, answer briefly and ti
     })),
   });
 
-  const result = await chat.sendMessage(userMessage);
-  track("tutor", result);
-  const response = await result.response;
-  return response.text();
+  return withBackup(
+    "tutor",
+    () => chat.sendMessage(userMessage, { timeout: 30_000 }),
+    (result) => { track("tutor", result); return result.response.text(); },
+    { system: systemInstruction, messages: [...recentHistory, { role: "user", content: userMessage }], maxTokens: 1024, timeoutMs: 45_000 },
+  );
 }
