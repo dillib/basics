@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
@@ -90,7 +91,7 @@ export default function PricingSection({ onSelectPlan }: PricingSectionProps) {
 
     if (planId === "pro") {
       if (!isAuthenticated) {
-        window.location.href = "/api/login";
+        signIn();
         return;
       }
       proCheckoutMutation.mutate();

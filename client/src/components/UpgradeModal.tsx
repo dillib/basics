@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Zap, Trophy, CheckCircle2 } from "lucide-react";
@@ -12,7 +13,7 @@ interface UpgradeModalProps {
 
 export function UpgradeModal({ isOpen, onClose, type, currentCount = 0, maxCount = 1 }: UpgradeModalProps) {
   const handleSignIn = () => {
-    window.location.href = "/api/auth/google";
+    signIn();
   };
 
   const handleUpgradeToPro = () => {

@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -151,8 +152,7 @@ export default function TutorChat({
                   <Button
                     size="sm"
                     onClick={() => {
-                      sessionStorage.setItem('redirectAfterLogin', window.location.pathname);
-                      window.location.href = "/api/login";
+                      signIn();
                     }}
                     data-testid="button-tutor-sign-in"
                   >

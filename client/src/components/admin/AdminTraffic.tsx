@@ -18,6 +18,8 @@ interface TrafficSummary {
   bySource: Record<Source, number>;
   topSites: { host: string; source: Source; views: number }[];
   topLessons: { topicId: string; title: string; slug: string; total: number; bySource: Record<Source, number> }[];
+  /** Steps from visitor to account (server/signup.ts). */
+  signup?: Record<string, number>;
   /** Search intake outcomes (server/intake.ts, Jev). */
   intake?: Record<string, number>;
   /** AI spend ledger (server/ai-spend.ts). */
@@ -35,6 +37,15 @@ const TASK_LABELS: Record<string, string> = {
   source_check: "Accuracy checks", jev_research_route: "Research routing (Jev)", jev_suggest: "Typing suggestions (Jev)", jev_dedupe: "Duplicate guard (Jev)", jev_safety: "Safety checks (Jev)", jev_review: "Lesson reviews (Jev)",
 };
 const usd = (n: number) => (n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : n > 0 ? "<$0.01" : "$0");
+
+const SIGNUP_LABELS: [string, string][] = [
+  ["quiz_finished", "Finished a quiz while signed out"],
+  ["signin_quiz", "Pressed “Save my score”"],
+  ["signin_other", "Pressed any other sign-in button"],
+  ["signin_cancelled", "Cancelled at Google"],
+  ["accounts", "New accounts"],
+  ["score_saved", "Quiz scores saved after signing in"],
+];
 
 const INTAKE_LABELS: [string, string][] = [
   ["open_lesson", "Sent straight to an existing lesson"],
@@ -108,6 +119,25 @@ export default function AdminTraffic() {
                   </div>
                 );
               })}
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-signup-steps">
+            <CardHeader>
+              <CardTitle>From visitor to account</CardTitle>
+              <CardDescription>Daily totals only, nothing about who the visitor is. Returning learners signing in are counted in the sign-in rows too.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableBody>
+                  {SIGNUP_LABELS.map(([k, label]) => (
+                    <TableRow key={k}>
+                      <TableCell>{label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{(data.signup?.[k] ?? 0).toLocaleString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
 

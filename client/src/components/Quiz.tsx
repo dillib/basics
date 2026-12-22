@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, XCircle, ArrowRight, RotateCcw, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
+import { signIn } from "@/lib/signIn";
 
 interface QuizQuestion {
   id: string;
@@ -31,9 +33,12 @@ interface QuizProps {
   topicId?: string;
   topicTitle?: string;
   onComplete?: () => void;
+  /** Offer signed-out learners an account after the quiz. Off for kids' lessons. */
+  offerAccount?: boolean;
 }
 
-export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
+export default function Quiz({ topicId, topicTitle, onComplete, offerAccount = false }: QuizProps) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
@@ -222,6 +227,18 @@ export default function Quiz({ topicId, topicTitle, onComplete }: QuizProps) {
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           </div>
+
+          {offerAccount && !authLoading && !isAuthenticated && completeQuizMutation.isSuccess && quizData && (
+            <div className="mt-8 border-t border-border pt-6" data-testid="save-score">
+              <p className="font-semibold">Keep this score and see what sticks</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                With a free account, your dashboard asks you a quick question in a week, so you know you really learned it.
+              </p>
+              <Button variant="outline" className="mt-4 h-11" onClick={() => signIn(quizData.quiz.id)} data-testid="button-save-score">
+                Save my score with Google
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     );

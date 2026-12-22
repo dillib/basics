@@ -30,7 +30,20 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  // "Get started" means start learning: go to the search box, not a login page.
+  const getStarted = () => {
+    setIsMenuOpen(false);
+    if (location !== "/") setLocation("/");
+    let tries = 0;
+    const focus = () => {
+      const box = document.getElementById("topic-search");
+      if (box) box.focus();
+      else if (tries++ < 20) setTimeout(focus, 50);
+    };
+    setTimeout(focus, 50);
+  };
 
   // Subtle elevation once the page scrolls, so the header reads as "floating"
   // over content instead of a static bar that's always the same weight.
@@ -171,7 +184,7 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
               <Button variant="ghost" size="sm" className="rounded-full" onClick={onLogin} data-testid="button-login">
                 Sign in
               </Button>
-              <Button size="sm" className="rounded-full" onClick={onLogin} data-testid="button-get-started">
+              <Button size="sm" className="rounded-full" onClick={getStarted} data-testid="button-get-started">
                 Get started
               </Button>
             </div>
@@ -252,7 +265,7 @@ export default function Header({ isLoggedIn = false, onLogin, onLogout, user, is
                   <Button variant="ghost" className="rounded-xl" onClick={onLogin} data-testid="button-mobile-login">
                     Sign in
                   </Button>
-                  <Button className="rounded-xl" onClick={onLogin} data-testid="button-mobile-get-started">
+                  <Button className="rounded-xl" onClick={getStarted} data-testid="button-mobile-get-started">
                     Get started
                   </Button>
                 </>

@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import React from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -162,7 +163,7 @@ export default function AccountPage() {
             <p className="text-muted-foreground mb-8">
               Please sign in to view your account settings.
             </p>
-            <Button onClick={() => window.location.href = "/api/login"} data-testid="button-signin">
+            <Button onClick={() => signIn()} data-testid="button-signin">
               Sign In
             </Button>
           </div>

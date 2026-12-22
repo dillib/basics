@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Lock, Sparkles, Zap, CreditCard } from "lucide-react";
@@ -25,7 +26,7 @@ export function ContentPaywall({
   const { isAuthenticated } = useAuth();
 
   const handleSignIn = () => {
-    window.location.href = "/api/auth/google";
+    signIn();
   };
 
   const handlePayPerTopic = async () => {

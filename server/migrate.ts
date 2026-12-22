@@ -166,6 +166,15 @@ async function migrate() {
       CREATE INDEX IF NOT EXISTS learning_checks_user ON learning_checks(user_id, created_at);
       CREATE INDEX IF NOT EXISTS learning_checks_created ON learning_checks(created_at);
 
+      -- Steps from visitor to account (server/signup.ts): daily totals only,
+      -- nothing about the visitor.
+      CREATE TABLE IF NOT EXISTS signup_steps_daily (
+        day TEXT NOT NULL,
+        step VARCHAR(32) NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, step)
+      );
+
       -- Goals and the goals agent (server/goals.ts, server/goals-agent.ts):
       -- weekly totals only, no learner ids.
       CREATE TABLE IF NOT EXISTS goal_snapshots (
