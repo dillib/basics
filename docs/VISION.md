@@ -30,7 +30,7 @@ No single AI company should be load-bearing. Every AI call goes through one prov
 The value lives in what we store, not in the model that drafted it.
 
 - **Curriculum:** lessons, principles, quizzes, worksheets, summaries and sources live in our database and repo, versioned (`topic_versions`), and are served as our own pages and markdown. Over time they map to recognised standards (for example Common Core codes on worksheets) so the library is a curriculum, not a pile of answers.
-- **Learner model:** what each learner knows lives in our tables (`progress`, `quiz_attempts`, `principle_mastery`, `review_schedule`, tutor sessions), under the learner's account and our privacy policy. It is never sent to train an outside model.
+- **Learner model:** what each learner knows lives in our tables (`progress`, quiz answers, `learning_checks`, `principle_mastery`, `review_schedule`, tutor sessions). `server/learning.ts` turns it into one memory that lessons, quizzes and the tutor share. It is kept under the learner's account and our privacy policy. It is never sent to train an outside model.
 - **Rule:** switching AI providers must never lose content or learner history. Anonymous analytics (counts) and the personal learner model stay separate.
 
 ### 4. Trust and safety
@@ -48,7 +48,7 @@ We win by proving people learn, not only by traffic or sales.
 
 - **Rule:** a feature that claims to help learning names the outcome it moves and how we measure it.
 - **Outcome metrics (anonymous counts first):** quiz pass rate per lesson, spaced-repetition reviews completed (retention), mastery gained per learner per month, and later before/after checks on the same principle.
-- **Where we stand:** pass marks, mastery scores and review schedules exist per learner. No outcome dashboard yet; the funnel plan adds anonymous `quiz_pass` and `review_complete` counts.
+- **Where we stand:** from 7 days after learning an idea, its review asks a real question. Learners who get it right are counted each week as the first company goal, in Admin > Goals. The goals, and the agents that work on them, are in [GOALS.md](GOALS.md).
 
 ### 6. SEO/AEO distribution
 

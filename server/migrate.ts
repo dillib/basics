@@ -151,6 +151,47 @@ async function migrate() {
       );
       CREATE INDEX IF NOT EXISTS kid_tutor_sessions_created ON kid_tutor_sessions(created_at);
 
+      -- One-week checks (server/learning.ts): a real question answered 7+ days
+      -- after learning an idea. Signed-in learners only; goes with the account.
+      CREATE TABLE IF NOT EXISTS learning_checks (
+        id VARCHAR(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id VARCHAR(255) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        principle_id VARCHAR(255) NOT NULL REFERENCES principles(id) ON DELETE CASCADE,
+        topic_id VARCHAR(255) NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+        question_id VARCHAR(255) REFERENCES questions(id) ON DELETE SET NULL,
+        correct BOOLEAN NOT NULL,
+        days_since_learned INTEGER NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS learning_checks_user ON learning_checks(user_id, created_at);
+      CREATE INDEX IF NOT EXISTS learning_checks_created ON learning_checks(created_at);
+
+      -- Goals and the goals agent (server/goals.ts, server/goals-agent.ts):
+      -- weekly totals only, no learner ids.
+      CREATE TABLE IF NOT EXISTS goal_snapshots (
+        week DATE NOT NULL,
+        goal VARCHAR(32) NOT NULL,
+        value INTEGER NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        PRIMARY KEY (week, goal)
+      );
+      CREATE TABLE IF NOT EXISTS agent_proposals (
+        id VARCHAR(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        goal VARCHAR(32) NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        topic_id VARCHAR(255) REFERENCES topics(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        why TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        evidence JSONB NOT NULL DEFAULT '{}',
+        status VARCHAR(16) NOT NULL DEFAULT 'pending',
+        result TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        decided_at TIMESTAMP,
+        finished_at TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS agent_proposals_status ON agent_proposals(status, created_at);
+
       -- Merch requests (server/merch.ts): who wants which item, before we stock it.
       CREATE TABLE IF NOT EXISTS merch_requests (
         id VARCHAR(255) PRIMARY KEY DEFAULT gen_random_uuid(),

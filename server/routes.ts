@@ -7,6 +7,8 @@ import { canStartQuiz } from "./quiz-access";
 import { generateQuickTopic } from "./fastAI";
 import { processGenerationJob } from "./generation";
 import { getUncachableStripeClient } from "./stripeClient";
+import type { ReviewSchedule } from "@shared/schema";
+import { decideProposal, goalsOverview } from "./goals";
 import { type AuthenticatedRequest, type StripeWebhookRequest } from "./types";
 import { handleError, Errors, AppError } from "./errors";
 import {
@@ -20,6 +22,8 @@ import {
   WaitlistSchema,
   TutorMessageSchema,
   ReviewGradeSchema,
+  ReviewAnswerSchema,
+  ProposalDecisionSchema,
   ProgressUpdateSchema,
   TopicFeedbackSchema,
   TopicViewSchema,
@@ -34,6 +38,7 @@ import { createHash } from "crypto";
 import { restoreTopicVersion } from "./topic-content";
 import { selectHealCandidates } from "./self-heal";
 import { applySm2, nextMasteryScore, MASTERED_THRESHOLD } from "./spaced-repetition";
+import { daysSince, getCheckQuestion, getLearnerMemory, markCheck, memoryOrEmpty, needsCheck, saveCheck, shakyIn, tutorNote } from "./learning";
 import { verifyUnsubscribe } from "./email-unsubscribe";
 import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
@@ -122,6 +127,41 @@ async function scheduleReviews(userId: string, topicId: string, principleIds: st
       status: "pending",
     })),
   );
+}
+
+const learnerId = (req: Request) => (req as AuthenticatedRequest).user.claims.sub;
+
+// Moves a review forward after an answer: next due date (SM-2) and mastery score.
+async function gradeReview(review: ReviewSchedule, quality: number) {
+  // SM-2: decide the next interval/ease from how well it was recalled.
+  const next = applySm2(
+    {
+      easeFactor: review.easeFactor ?? 250,
+      interval: review.interval ?? 1,
+      repetitions: review.repetitions ?? 0,
+    },
+    quality,
+  );
+  await storage.updateReviewSchedule(review.id, {
+    easeFactor: next.easeFactor,
+    interval: next.interval,
+    repetitions: next.repetitions,
+    dueAt: next.dueAt,
+    status: 'pending',
+  });
+
+  // Roll the principle's mastery score forward.
+  const existingMastery = await storage.getPrincipleMastery(review.userId, review.principleId);
+  await storage.upsertPrincipleMastery({
+    userId: review.userId,
+    principleId: review.principleId,
+    topicId: review.topicId,
+    masteryScore: nextMasteryScore(existingMastery?.masteryScore ?? 0, quality),
+    timesReviewed: (existingMastery?.timesReviewed ?? 0) + 1,
+    timesCorrect: (existingMastery?.timesCorrect ?? 0) + (quality >= 3 ? 1 : 0),
+    lastReviewedAt: new Date(),
+  });
+  return next;
 }
 
 const isAdmin = async (req: Request, res: Response, next: NextFunction) => {
@@ -804,7 +844,7 @@ export async function registerRoutes(
       }
 
       const principles = await storage.getPrinciplesByTopic(topicId);
-      const questions = await generateQuizQuestions(topic.title, principles);
+      const questions = await generateQuizQuestions(topic.title, principles, shakyIn(await memoryOrEmpty(userId), topic.id));
 
       const quiz = await storage.createQuiz({
         topicId,
@@ -987,6 +1027,7 @@ export async function registerRoutes(
           const t = topicById.get(d.topicId);
           return {
             ...d,
+            check: needsCheck(d),
             principle: p
               ? { id: p.id, title: p.title, explanation: p.explanation, analogy: p.analogy, keyTakeaways: p.keyTakeaways }
               : null,
@@ -1009,34 +1050,7 @@ export async function registerRoutes(
       if (!review) throw Errors.notFound('Review');
       if (review.userId !== userId) throw Errors.forbidden('Not your review');
 
-      // SM-2: decide the next interval/ease from how well it was recalled.
-      const next = applySm2(
-        {
-          easeFactor: review.easeFactor ?? 250,
-          interval: review.interval ?? 1,
-          repetitions: review.repetitions ?? 0,
-        },
-        quality,
-      );
-      await storage.updateReviewSchedule(id, {
-        easeFactor: next.easeFactor,
-        interval: next.interval,
-        repetitions: next.repetitions,
-        dueAt: next.dueAt,
-        status: 'pending',
-      });
-
-      // Roll the principle's mastery score forward.
-      const existingMastery = await storage.getPrincipleMastery(userId, review.principleId);
-      await storage.upsertPrincipleMastery({
-        userId,
-        principleId: review.principleId,
-        topicId: review.topicId,
-        masteryScore: nextMasteryScore(existingMastery?.masteryScore ?? 0, quality),
-        timesReviewed: (existingMastery?.timesReviewed ?? 0) + 1,
-        timesCorrect: (existingMastery?.timesCorrect ?? 0) + (quality >= 3 ? 1 : 0),
-        lastReviewedAt: new Date(),
-      });
+      const next = await gradeReview(review, quality);
 
       res.json({
         message: quality < 3 ? "We'll show this again soon" : "Nice — scheduled further out",
@@ -1044,6 +1058,54 @@ export async function registerRoutes(
       });
     } catch (error) {
       return handleError(error, res, 'Review Grade');
+    }
+  });
+
+  // The one-week check: a real question on a due idea (server/learning.ts).
+  // Null means none could be found or written; the page shows the flashcard.
+  app.post('/api/reviews/:id/check', isAuthenticated, tutorLimiter, async (req: Request, res) => {
+    try {
+      const review = await storage.getReviewScheduleById(req.params.id);
+      if (!review) throw Errors.notFound('Review');
+      if (review.userId !== learnerId(req)) throw Errors.forbidden('Not your review');
+      if (!needsCheck(review)) return res.json({ question: null });
+      const question = await getCheckQuestion(review).catch((err) => {
+        console.warn('[Learning] no check question:', (err as Error)?.message);
+        return null;
+      });
+      res.json({ question });
+    } catch (error) {
+      return handleError(error, res, 'Review Check');
+    }
+  });
+
+  app.post('/api/reviews/:id/answer', isAuthenticated, validate(ReviewAnswerSchema), async (req: Request, res) => {
+    try {
+      const review = await storage.getReviewScheduleById(req.params.id);
+      if (!review) throw Errors.notFound('Review');
+      if (review.userId !== learnerId(req)) throw Errors.forbidden('Not your review');
+      // Answering moves the due date on, so each check counts once.
+      if (!needsCheck(review) || review.dueAt > new Date()) throw Errors.badRequest('This review is not due yet');
+      const marked = await markCheck(review.principleId, req.body.questionId, req.body.answer);
+      if (!marked) throw Errors.notFound('Question');
+
+      const next = await gradeReview(review, marked.correct ? 4 : 0);
+      await saveCheck({
+        userId: review.userId, principleId: review.principleId, topicId: review.topicId,
+        questionId: req.body.questionId, correct: marked.correct, daysSinceLearned: daysSince(review.createdAt),
+      });
+      res.json({ ...marked, nextReviewIn: next.interval });
+    } catch (error) {
+      return handleError(error, res, 'Review Answer');
+    }
+  });
+
+  // What this learner has shown they know, for the lesson page and dashboard.
+  app.get('/api/learner/memory', isAuthenticated, async (req: Request, res) => {
+    try {
+      res.json({ items: await getLearnerMemory(learnerId(req)) });
+    } catch (error) {
+      return handleError(error, res, 'Learner Memory');
     }
   });
 
@@ -1117,7 +1179,7 @@ export async function registerRoutes(
         // Tutor chats are free text, often from kids: gate before Gemini.
         const gate = await checkRequest(content, { kind: 'tutor', level: topic.level === 'kid' ? 'kid' : undefined });
         const replyText = gate.allowed
-          ? await generateTutorResponse(topic.title, principleContext, history, content)
+          ? await generateTutorResponse(topic.title, principleContext, history, content, tutorNote(await memoryOrEmpty(userId), topic.id))
           : "I can only help with learning questions about this topic. What would you like to understand better?";
         const assistantMessage = await storage.createTutorMessage({ sessionId, role: 'assistant', content: replyText });
 
@@ -1526,6 +1588,24 @@ export async function registerRoutes(
     } catch (error) {
       if (error instanceof Error && /not found/i.test(error.message)) return handleError(Errors.notFound('Version'), res, 'Admin Restore');
       return handleError(error, res, 'Admin Restore');
+    }
+  });
+
+  // Goals and the goals agent's proposals (Admin > Goals, docs/GOALS.md).
+  app.get('/api/admin/goals', isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      res.json(await goalsOverview());
+    } catch (error) {
+      return handleError(error, res, 'Admin Goals');
+    }
+  });
+
+  app.post('/api/admin/proposals/:id', isAuthenticated, isAdmin, validate(ProposalDecisionSchema), async (req: Request, res) => {
+    try {
+      if (!(await decideProposal(req.params.id, req.body.decision))) throw Errors.badRequest('This proposal was already decided');
+      res.json({ success: true });
+    } catch (error) {
+      return handleError(error, res, 'Admin Proposal');
     }
   });
 

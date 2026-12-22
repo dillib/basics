@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useAppConfig } from "@/hooks/useAppConfig";
 import { useLocation } from "wouter";
+import ReviewCheck from "./ReviewCheck";
 import { 
   Brain, 
   RotateCcw, 
@@ -39,6 +40,8 @@ interface ReviewItem {
   interval: number;
   repetitions: number;
   status: string;
+  /** Learned a week or more ago: ask a real question. */
+  check: boolean;
   principle: {
     id: string;
     title: string;
@@ -56,6 +59,8 @@ interface ReviewItem {
 export default function ReviewPanel() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
+  // Reviews with no question available: use the flashcard instead.
+  const [flashcardOnly, setFlashcardOnly] = useState<string[]>([]);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { user, isLoading: userLoading } = useAuth();
@@ -122,6 +127,15 @@ export default function ReviewPanel() {
 
   const isLoading = userLoading || statsLoading || reviewsLoading;
   const currentReview = dueReviews[currentIndex];
+
+  const askQuestion = !!currentReview?.check && !flashcardOnly.includes(currentReview.id);
+
+  const afterCheck = () => {
+    for (const key of ["/api/reviews/due", "/api/reviews/stats", "/api/analytics/overview", "/api/learner/memory"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+    if (currentIndex >= dueReviews.length - 1) setCurrentIndex(0);
+  };
 
   const handleGrade = (quality: number) => {
     if (currentReview) {
@@ -240,7 +254,14 @@ export default function ReviewPanel() {
                 </h3>
               </div>
 
-              {!showAnswer ? (
+              {askQuestion ? (
+                <ReviewCheck
+                  key={currentReview.id}
+                  reviewId={currentReview.id}
+                  onNoQuestion={() => setFlashcardOnly((ids) => [...ids, currentReview.id])}
+                  onNext={afterCheck}
+                />
+              ) : !showAnswer ? (
                 <div className="text-center py-8">
                   <p className="text-muted-foreground mb-6">Can you recall this principle?</p>
                   <Button 
