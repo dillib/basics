@@ -8,7 +8,7 @@ import { adviceKind, ADVICE_NOTE } from "@shared/advice";
 import { faqCategories } from "../client/src/data/helpFaqs";
 import { HOME_FAQ } from "../client/src/data/homeFaq";
 import { PRODUCT_AREAS, PRODUCT_FAQ } from "../client/src/data/productFaq";
-import { WORKSHEETS, WORKSHEETS_HUB, WORKSHEET_GROUPS, relatedWorksheets, type Worksheet } from "@shared/worksheets";
+import { WORKSHEETS, WORKSHEETS_HUB, WORKSHEET_GROUPS, relatedWorksheets, RELATED_WORKSHEETS, type Worksheet } from "@shared/worksheets";
 import { FOUNDER, HOW_LESSONS_ARE_MADE, LIMITS } from "../client/src/data/aboutContent";
 
 export { lessonTitleTag };
@@ -364,7 +364,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
 };
 
 /** Signed-in or transactional pages: never index them. */
-export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/success", "/checkout/cancel", "/merch"];
+export const NOINDEX_PATHS = ["/dashboard", "/account", "/admin", "/checkout/success", "/checkout/cancel", "/merch", "/cards"];
 
 /** A student's study set: private (unguessable link), never indexed. */
 const STUDY_SET = /^\/test-prep\/[A-Za-z0-9_-]+$/;
@@ -545,18 +545,23 @@ export function renderWorksheetsHubSnapshot(): string {
 export function renderWorksheetSnapshot(w: Worksheet): string {
   const steps = w.steps.map((x) => `<li>${escapeHtml(x)}</li>`).join("");
   const work = w.example.work.map((x) => `<li>${escapeHtml(x)}</li>`).join("");
-  const problems = w.problems.map((p) => `<li>${escapeHtml(p.q)}</li>`).join("");
+  let n = 1;
+  const problems = w.parts.map((s) => {
+    const start = n;
+    n += s.problems.length;
+    return `<h3 class="font-semibold mt-4 mb-2">${escapeHtml(s.title)}</h3><ol start="${start}" class="list-decimal pl-5 space-y-2">${s.problems.map((p) => `<li>${escapeHtml(p.q)}</li>`).join("")}</ol>`;
+  }).join("");
   const answers = w.problems.map((p) => `<li>${escapeHtml(p.a)}</li>`).join("");
   const lessons = w.lessons.map((l) => `<a href="/topic/${encodeURIComponent(l.slug)}">${escapeHtml(l.title)}</a>`);
-  const others = relatedWorksheets(w).map((o) => `<li><a href="/worksheets/${o.slug}">${escapeHtml(o.h1)}</a></li>`).join("");
+  const others = relatedWorksheets(w).slice(0, RELATED_WORKSHEETS).map((o) => `<li><a href="/worksheets/${o.slug}">${escapeHtml(o.h1)}</a></li>`).join("");
   return `<main class="container mx-auto px-6 py-12">
     <nav aria-label="Breadcrumb" class="mb-4 text-sm text-muted-foreground"><a href="/">Home</a> › <a href="/worksheets">Worksheets</a> › <span>${escapeHtml(w.h1)}</span></nav>
     <h1 class="text-3xl sm:text-4xl font-bold mb-3">${escapeHtml(w.h1)}</h1>
-    <p class="text-sm text-muted-foreground mb-4">${escapeHtml(w.grade)} · 20 problems · answer key included · free to print or save as PDF</p>
+    <p class="text-sm text-muted-foreground mb-4">${escapeHtml(w.grade)} · ${w.problems.length} problems · answer key included · free to print, save as PDF or play online</p>
     <section class="mb-6"><h2 class="text-lg font-semibold mb-1">The short answer</h2><p>${escapeHtml(w.shortAnswer)}</p></section>
     <section class="mb-6"><h2 class="text-lg font-semibold mb-1">How to do it</h2><ol class="list-decimal pl-5">${steps}</ol></section>
     <section class="mb-8"><h2 class="text-lg font-semibold mb-1">Worked example</h2><p>${escapeHtml(w.example.q)}</p><ul class="list-disc pl-5">${work}</ul><p><strong>Answer: ${escapeHtml(w.example.a)}</strong></p></section>
-    <section class="mb-8"><h2 class="text-xl font-semibold mb-3">Problems</h2><ol class="list-decimal pl-5 space-y-2">${problems}</ol></section>
+    <section class="mb-8"><h2 class="text-xl font-semibold mb-3">Problems</h2>${problems}</section>
     <section class="mb-8"><h2 class="text-xl font-semibold mb-3">Answer key</h2><ol class="list-decimal pl-5 space-y-1">${answers}</ol></section>
     <p class="mb-6">Stuck on one? <a href="/homework">Homework help</a> walks you through it step by step.${lessons.length ? ` Learn the idea behind it: ${lessons.join(", ")}.` : ""} More in <a href="/topics/math-and-statistics">math lessons</a>.</p>
     <section class="mb-8"><h2 class="text-xl font-semibold mb-3">More worksheets</h2><ul class="list-disc pl-5 space-y-1">${others}</ul></section>
@@ -571,7 +576,7 @@ export function renderWorksheetMarkdown(w: Worksheet, baseUrl: string): string {
     "",
     `> ${w.shortAnswer}`,
     "",
-    `*${w.grade} · 20 problems with answers · Source: [${url}](${url}) · From BasicsTutor, free and printable.*`,
+    `*${w.grade} · ${w.problems.length} problems with answers · Source: [${url}](${url}) · From BasicsTutor, free and printable.*`,
     "",
     "## How to do it",
     "",
@@ -587,8 +592,7 @@ export function renderWorksheetMarkdown(w: Worksheet, baseUrl: string): string {
     "",
     "## Problems",
     "",
-    ...w.problems.map((p, i) => `${i + 1}. ${p.q}`),
-    "",
+    ...w.parts.flatMap((s) => [`### ${s.title}`, "", ...s.problems.map((p) => `${w.problems.indexOf(p) + 1}. ${p.q}`), ""]),
     "## Answer key",
     "",
     ...w.problems.map((p, i) => `${i + 1}. ${p.a}`),
@@ -948,7 +952,7 @@ export function buildLlmsTxt(baseUrl: string, lessons: LessonLink[]): string {
 - [Homework help](${baseUrl}/homework): step-by-step help with homework, K-12, from a photo or typed question; guides with hints instead of giving answers
 - [Tutor for kids](${baseUrl}/tutor): free one-on-one math, reading and writing help, K-8, that guides with questions instead of giving answers
 - [Test prep](${baseUrl}/test-prep): paste practice questions and learn the ideas they test, with hints and answers after each try
-- [Math worksheets](${baseUrl}/worksheets): free printable worksheets with answer keys (also as Markdown: add \`.md\`)
+- [Math worksheets](${baseUrl}/worksheets): free worksheets for kindergarten to grade 8 with answer keys, to print or play online (also as Markdown: add \`.md\`)
 - [All lessons in full](${baseUrl}/llms-full.txt): every lesson as one Markdown file
 
 Every lesson is also available as Markdown: add \`.md\` to its URL (for example ${baseUrl}/topic/how-memory-works.md).

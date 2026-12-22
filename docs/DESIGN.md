@@ -61,6 +61,8 @@ Build from these. Don't make a one-off version.
 - **Row** (`ui/row.tsx`): short items in one surface split by hairlines (contents list, sources, settings). Use instead of a stack of small cards.
 - **MetaLine** (`ui/meta-line.tsx`): plain facts in one line, "Free · Beginner · 20 min". Use instead of a pile of pill badges.
 - **TopicCard** (`TopicCard.tsx`): the one lesson card. **TopicShelf** (`TopicShelf.tsx`): a subject row in the library; lessons past the first three stay in the page as links.
+- **Worksheet pictures** (`WorksheetArt.tsx`) and **maths text** (`MathText.tsx`): drawn from the problem's data. Lines use the text colour, shading uses gold, and both must read in black and white print.
+- **Basics cards** (`BasicsCard.tsx`): our own creatures, drawn from the worksheet's slug. The one place the learner-age colours and `success` may fill a picture. A gold frame means all 10 right and nothing else. Names, looks and facts are ours; never copy another card game.
 - **Concept visuals** (`visuals/`): scenes are plain functions of a step (timing in `shared/visual-steps.ts`). Gold marks the point to look at now and nothing else. Steps not reached yet are dimmed, never hidden. A scene plays once and holds. Reduced motion starts on the finished picture. Never show an effect the scene's data doesn't state.
 
 ## Every state, every screen
