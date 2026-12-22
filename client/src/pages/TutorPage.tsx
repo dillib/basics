@@ -27,7 +27,7 @@ export default function TutorPage() {
         title={<>Stuck? <span className="text-brand-emphasis">Let's work it out together.</span></>}
         subtitle="A patient tutor for math, reading and writing, kindergarten to grade 8. It asks questions and gives hints one step at a time, so you do the thinking and it sticks."
       />
-      <main className="container mx-auto max-w-3xl px-4 pb-16">
+      <main className="container mx-auto max-w-3xl px-4 pb-16 pt-12">
         <TutorForm resetKey={resetKey} />
 
         {recent.length > 0 && (

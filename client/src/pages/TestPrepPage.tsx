@@ -20,7 +20,7 @@ export default function TestPrepPage() {
         title={<>Paste your questions.<br /><span className="text-brand-emphasis">Learn what they're testing.</span></>}
         subtitle="Copy your homework or practice test (images too) and paste it here. You'll learn the ideas behind each question, try them yourself with hints, and see the answers after you've had a go."
       />
-      <main className="container mx-auto max-w-3xl px-4 pb-16">
+      <main className="container mx-auto max-w-3xl px-4 pb-16 pt-12">
         <TestPrepForm />
 
         {saved.length > 0 && (
