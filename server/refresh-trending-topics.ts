@@ -1,21 +1,18 @@
 /**
- * Refreshes the "Trending Now" homepage section from real daily search
- * trends. Intended to run on a schedule (a Render Cron Job — see
- * render.yaml) but safe to run manually/repeatedly at any time.
+ * Refreshes "Trending this week" (home page link and /topics#trending) from
+ * what the world is reading and searching for. Runs weekly (a Render Cron
+ * Job, see render.yaml) but is safe to run by hand at any time.
  *
  * Pipeline:
- *  1. Pull today's raw trending search terms from Google Trends' public
- *     "Trending now" RSS feed (see ./trends-source — free, no API key).
- *  2. Ask Gemini to pick the handful worth turning into a first-principles
- *     lesson and rephrase them into clean topic titles (see
- *     filterTrendingTopics in ./ai — raw trends are mostly noise: sports
- *     scores, celebrity news, product drops).
- *  3. For each: reuse an existing topic if the slug already exists (just
- *     re-flag it trending, no wasted AI spend), otherwise generate it fresh
- *     through the same pipeline real users go through.
- *  4. Clear the previous batch's trending flags first, so the homepage only
- *     ever shows today's set — older auto-generated topics simply remain in
- *     the full Topic Library, which is good for SEO, just no longer featured.
+ *  1. Read the week's most-read Wikipedia articles and trending searches from
+ *     countries on every continent (./trends-source: free, no API key).
+ *  2. Ask Gemini to pick the ideas worth teaching, education first
+ *     (filterTrendingTopics in ./ai: raw trends are mostly match scores and
+ *     celebrities).
+ *  3. For each: reuse the lesson if we already have it, otherwise generate it
+ *     through the same safety and publish gates as any other lesson.
+ *  4. Only once the new lessons are ready, swap them in for last week's. If
+ *     none pass, last week's stay. Old ones remain in the Topic Library.
  *
  * Usage:
  *   DATABASE_URL="postgres://..." GOOGLE_API_KEY="..." npm run refresh:trending
@@ -25,20 +22,19 @@ import { generateTopicContent, validateTopicContent, filterTrendingTopics } from
 import { pool } from "./db";
 import { checkRequest, reviewLesson } from "./safety";
 import { withModeration } from "./moderation";
-import { fetchTrendingTerms } from "./trends-source";
+import { TRENDS_COUNTRIES, fetchWorldTrends } from "./trends-source";
 
 const MAX_TRENDING_TOPICS = 5;
-const TRENDS_GEO = process.env.TRENDS_GEO || "US";
+/** Ask for a few spares, since some fail the safety or publish gate. */
+const CANDIDATES = 8;
+const COUNTRIES = process.env.TRENDS_GEO?.split(",").map((c) => c.trim()).filter(Boolean) ?? TRENDS_COUNTRIES;
 
 function slugify(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-async function fetchRawTrends(): Promise<string[]> {
-  return fetchTrendingTerms(TRENDS_GEO);
-}
-
-async function upsertTrendingTopic(title: string, rank: number): Promise<void> {
+/** The id of a public lesson on this subject, made if we don't have one; null if it can't be featured. */
+async function lessonFor(title: string): Promise<string | null> {
   const slug = slugify(title);
   const existing = await storage.getTopicBySlug(slug);
 
@@ -46,18 +42,17 @@ async function upsertTrendingTopic(title: string, rank: number): Promise<void> {
     // Never re-publish a lesson the publish gate is holding.
     if (!existing.isPublic) {
       console.log(`[Trending] "${title}" exists but is held for review — not featured.`);
-      return;
+      return null;
     }
-    await storage.updateTopic(existing.id, { isTrending: true, trendingRank: rank });
-    console.log(`[Trending] "${title}" already existed — re-flagged as trending (#${rank + 1}).`);
-    return;
+    console.log(`[Trending] "${title}" already exists — reusing it.`);
+    return existing.id;
   }
 
   // Trending subjects come from the open web: same request gate as a reader's search.
   const gate = await checkRequest(title);
   if (!gate.allowed) {
     console.log(`[Trending] "${title}" skipped by the safety gate (${gate.category}).`);
-    return;
+    return null;
   }
   console.log(`[Trending] Generating "${title}"...`);
   const content = await generateTopicContent(title);
@@ -77,7 +72,7 @@ async function upsertTrendingTopic(title: string, rank: number): Promise<void> {
   if (!review.publish) {
     // Don't feature (or even store) a trending lesson that fails the gate.
     console.warn(`[Trending] "${canonicalTitle}" failed the publish gate (${review.reasons.join("; ")}) — skipped.`);
-    return;
+    return null;
   }
 
   const topic = await storage.createTopic({
@@ -89,8 +84,7 @@ async function upsertTrendingTopic(title: string, rank: number): Promise<void> {
     difficulty: content.difficulty,
     estimatedMinutes: content.estimatedMinutes,
     isPublic: true,
-    isTrending: true,
-    trendingRank: rank,
+    isTrending: false,
     mindMapData: content.mindMap,
     confidenceScore,
     shortAnswer: content.shortAnswer ?? null,
@@ -111,39 +105,37 @@ async function upsertTrendingTopic(title: string, rank: number): Promise<void> {
     })),
   );
 
-  console.log(`[Trending] Created "${title}" (#${rank + 1}, ${content.principles.length} principles).`);
+  console.log(`[Trending] Created "${title}" (${content.principles.length} principles).`);
+  return topic.id;
 }
 
 async function main() {
-  console.log(`[Trending] Fetching daily trends (geo=${TRENDS_GEO})...`);
-  const rawTerms = await fetchRawTrends();
-  console.log(`[Trending] Got ${rawTerms.length} raw trending terms.`);
+  console.log(`[Trending] Reading Wikipedia and Google Trends (${COUNTRIES.join(", ")})...`);
+  const trends = await fetchWorldTrends(COUNTRIES);
+  console.log(`[Trending] Got ${trends.read.length} most-read articles and ${trends.searched.length} searches.`);
 
-  if (rawTerms.length === 0) {
-    console.log("[Trending] No trends returned — leaving the current trending set untouched.");
-    return;
-  }
-
-  const candidates = await filterTrendingTopics(rawTerms, MAX_TRENDING_TOPICS);
-  console.log(`[Trending] Gemini selected ${candidates.length} educational candidate(s):`);
+  const candidates = await filterTrendingTopics(trends, CANDIDATES);
+  console.log(`[Trending] Gemini selected ${candidates.length} candidate(s):`);
   candidates.forEach((c) => console.log(`  - ${c.title} (${c.reason})`));
 
-  if (candidates.length === 0) {
-    console.log("[Trending] Nothing qualified today — leaving the current trending set untouched.");
+  const ready: string[] = [];
+  for (const { title } of candidates) {
+    if (ready.length >= MAX_TRENDING_TOPICS) break;
+    try {
+      const id = await lessonFor(title);
+      if (id && !ready.includes(id)) ready.push(id);
+    } catch (err) {
+      console.error(`[Trending] Failed on "${title}":`, err);
+    }
+  }
+  if (ready.length === 0) {
+    console.log("[Trending] Nothing qualified — last week's set stays.");
     return;
   }
 
-  // Reset the previous batch only once we know today's replacement is ready,
-  // so a mid-run failure doesn't leave the homepage with zero trending topics.
   await storage.clearTrendingFlags();
-
-  for (let i = 0; i < candidates.length; i++) {
-    try {
-      await upsertTrendingTopic(candidates[i].title, i);
-    } catch (err) {
-      console.error(`[Trending] Failed to upsert "${candidates[i].title}":`, err);
-    }
-  }
+  for (let i = 0; i < ready.length; i++) await storage.updateTopic(ready[i], { isTrending: true, trendingRank: i });
+  console.log(`[Trending] Featured ${ready.length} lesson(s).`);
 
   console.log("\n[Trending] Done.");
 }

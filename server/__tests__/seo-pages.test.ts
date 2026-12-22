@@ -75,12 +75,12 @@ describe('crawlable snapshots', () => {
     expect(html).toContain('How &lt;Bad&gt; Works');
     expect(html.match(/<h1/g)?.length).toBe(1);
   });
-  it('library lists today\'s trending lessons first, under #trending', () => {
+  it('library lists this week\'s trending lessons first, under #trending', () => {
     const before = renderLibrarySnapshot(lessons);
     expect(before).not.toContain('id="trending"');
     const html = renderLibrarySnapshot(lessons, [lessons[1]]);
     const trending = html.slice(html.indexOf('id="trending"'), html.indexOf('</section>'));
-    expect(trending).toContain('Trending today');
+    expect(trending).toContain('Trending this week');
     expect(trending).toContain('href="/topic/how-dna-works"');
     expect(trending).not.toContain('how-tides-work');
     // Still every lesson in the field groups, plus the trending link.
@@ -88,7 +88,7 @@ describe('crawlable snapshots', () => {
   });
   it('home keeps one link to the trending list on /topics', () => {
     const html = renderHomeSnapshot(lessons.slice(0, 2), lessons);
-    expect(html).toContain('<a href="/topics#trending">Trending today</a>');
+    expect(html).toContain('<a href="/topics#trending">Trending this week</a>');
   });
   it('home links into the library and featured lessons', () => {
     const html = renderHomeSnapshot(lessons.slice(0, 2));

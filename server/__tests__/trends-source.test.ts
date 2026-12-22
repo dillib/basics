@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { parseTrendsRss, fetchTrendingTerms, TRENDS_RSS_URL } from "../trends-source";
+import { parseTrendsRss, fetchTrendingTerms, fetchWikipediaTop, fetchWorldTrends, takeTurns, TRENDS_RSS_URL } from "../trends-source";
 
 const SAMPLE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:ht="https://trends.google.com/trending/rss" version="2.0">
@@ -48,5 +48,43 @@ describe("fetchTrendingTerms", () => {
 
   it("throws a clear error when the body is HTML instead of RSS", async () => {
     await expect(fetchTrendingTerms("US", fakeFetch(200, "<!doctype html><html></html>"))).rejects.toThrow(/did not return an RSS feed/);
+  });
+});
+
+const wikiDay = (articles: [string, number][]) => JSON.stringify({ items: [{ articles: articles.map(([article, views], i) => ({ article, views, rank: i + 1 })) }] });
+const at = new Date("2026-12-22T09:00:00Z");
+
+describe("fetchWikipediaTop", () => {
+  it("adds up a week of reads, skips pages that aren't articles, and survives a missing day", async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.endsWith("2026/12/21")) return { ok: false, status: 404, text: async () => "not yet" };
+      return { ok: true, status: 200, text: async () => wikiDay([["Main_Page", 9e6], ["Special:Search", 8e5], [".xxx", 7e5], ["Killing_of_Someone", 6e5], ["XNXX", 5e5], ["Dune:_Part_Three", 100], ["Winter_solstice", url.endsWith("2026/12/20") ? 900 : 10]]) };
+    });
+    expect(await fetchWikipediaTop(at, f)).toEqual(["Winter solstice", "Dune: Part Three"]);
+    expect(urls).toHaveLength(7);
+    expect(urls.some((u) => u.endsWith("/2026/12/15"))).toBe(true);
+  });
+
+  it("throws when the whole week is missing", async () => {
+    await expect(fetchWikipediaTop(at, fakeFetch(500, ""))).rejects.toThrow(/nothing for the past week/);
+  });
+});
+
+describe("fetchWorldTrends", () => {
+  it("takes turns between countries and drops repeats", () => {
+    expect(takeTurns([["a", "b"], [], ["A", "c", "d"]])).toEqual(["a", "b", "c", "d"]);
+    expect(takeTurns([])).toEqual([]);
+  });
+
+  it("keeps going when a country or Wikipedia fails, and throws only when everything does", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const f = vi.fn(async (url: string) => (url.endsWith("geo=IN") ? { ok: true, status: 200, text: async () => SAMPLE_RSS } : { ok: false, status: 503, text: async () => "" }));
+    const got = await fetchWorldTrends(["US", "IN"], at, f);
+    expect(got.read).toEqual([]);
+    expect(got.searched[0]).toBe("solar eclipse");
+    await expect(fetchWorldTrends(["US"], at, fakeFetch(503, ""))).rejects.toThrow(/No trend source answered/);
+    warn.mockRestore();
   });
 });
