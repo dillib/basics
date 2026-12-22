@@ -17,11 +17,11 @@ export interface WorksheetProblem {
   a: string;
 }
 
-/** Hub sections, in display order. */
+/** Hub sections, in display order: by grade, then by topic. `label` is the short name for jump links. */
 export const WORKSHEET_GROUPS = [
-  { id: "factors", h2: "GCF, LCM and factors worksheets", intro: "Greatest common factor, least common multiple and prime factorization, with word problems. Grades 5-7." },
-  { id: "grade-6", h2: "Grade 6 math worksheets", intro: "Ratios, percents, fractions and decimals, exponents and order of operations, integers and one-step equations." },
-  { id: "grade-3", h2: "Grade 3 math worksheets", intro: "Multiplication, division, fractions, rounding, adding and subtracting to 1,000, and area and perimeter." },
+  { id: "grade-3", label: "Grade 3", h2: "Grade 3 math worksheets", intro: "Multiplication, division, fractions, rounding, adding and subtracting to 1,000, and area and perimeter." },
+  { id: "grade-6", label: "Grade 6", h2: "Grade 6 math worksheets", intro: "Ratios, percents, fractions and decimals, exponents and order of operations, integers and one-step equations." },
+  { id: "factors", label: "GCF, LCM and factors", h2: "GCF, LCM and factors worksheets", intro: "Greatest common factor, least common multiple and prime factorization, with word problems. Grades 5-7." },
 ] as const;
 export type WorksheetGroup = (typeof WORKSHEET_GROUPS)[number]["id"];
 
@@ -915,11 +915,15 @@ export function relatedWorksheets(w: Worksheet): Worksheet[] {
   return [...others.filter((o) => o.group === w.group), ...others.filter((o) => o.group !== w.group)];
 }
 
+/** Just the topic, for lists already under a grade heading: "Grade 3 Math Worksheet: Division" -> "Division". */
+export const worksheetTopic = (w: Worksheet): string =>
+  w.h1.replace(/^Grade \d+ (Math )?Worksheet: /, "").replace(/ Worksheet$/, "");
+
 export const WORKSHEET_BY_SLUG: Record<string, Worksheet> = Object.fromEntries(WORKSHEETS.map((w) => [w.slug, w]));
 
 export const WORKSHEETS_HUB = {
   title: "Free Math Worksheets with Answer Keys (PDF) | BasicsTutor",
   h1: "Free printable math worksheets",
   description: "Free printable math worksheets with answer keys, ready to print or save as PDF: grade 3 and grade 6 math, GCF and LCM, prime factorization, word problems.",
-  intro: "Each worksheet has a short explanation, a worked example, 20 problems and an answer key on its own page. Print it or save it as a PDF, with or without the answer key. Stuck on a problem? Homework help walks you through it one step at a time.",
+  intro: "Every worksheet has a worked example, 20 problems and an answer key on its own page. Print it or save it as a PDF.",
 };

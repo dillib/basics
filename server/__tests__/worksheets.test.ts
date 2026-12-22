@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WORKSHEETS, WORKSHEET_BY_SLUG, WORKSHEETS_HUB, WORKSHEET_GROUPS, relatedWorksheets, gcd, lcm, primeFactorization, frac, roundTo } from '@shared/worksheets';
+import { WORKSHEETS, WORKSHEET_BY_SLUG, WORKSHEETS_HUB, WORKSHEET_GROUPS, relatedWorksheets, worksheetTopic, gcd, lcm, primeFactorization, frac, roundTo } from '@shared/worksheets';
 import {
   buildWorksheetMeta, buildWorksheetsHubMeta, renderWorksheetSnapshot, renderWorksheetsHubSnapshot, renderWorksheetMarkdown,
   renderProductExtras, buildPageMeta, buildLlmsTxt, isKnownPath,
@@ -200,6 +200,15 @@ describe('worksheet groups', () => {
     for (const g of WORKSHEET_GROUPS) expect(WORKSHEETS.filter((w) => w.group === g.id).length).toBeGreaterThanOrEqual(5);
     expect(new Set(WORKSHEETS.map((w) => w.slug)).size).toBe(WORKSHEETS.length);
     expect(WORKSHEETS.length).toBe(18);
+  });
+
+  it('short topic names drop the grade and stay unique', () => {
+    expect(worksheetTopic(WORKSHEET_BY_SLUG['grade-3-division'])).toBe('Division');
+    expect(worksheetTopic(WORKSHEET_BY_SLUG['gcf'])).toBe('Greatest Common Factor (GCF)');
+    expect(worksheetTopic(WORKSHEET_BY_SLUG['gcf-distributive-property'])).toBe('GCF and the Distributive Property');
+    const names = WORKSHEETS.map(worksheetTopic);
+    expect(new Set(names).size).toBe(names.length);
+    for (const n of names) expect(n).not.toMatch(/worksheet/i);
   });
 
   it('related worksheets list the same section first and skip the page itself', () => {
