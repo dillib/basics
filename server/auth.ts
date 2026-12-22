@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { users } from "@shared/schema";
 import type { AuthenticatedRequest } from "./types";
 import { isOwnerEmail } from "./admin-access";
+import { countStep, signinStep } from "./signup";
 
 export function setupAuth(app: Express) {
   const pgStore = connectPg(session);
@@ -108,6 +109,7 @@ export function setupAuth(app: Express) {
         message: "Please configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables"
       });
     }
+    void countStep(signinStep(req.query.from));
     // Redirect to Google Login
     res.redirect("/api/auth/google");
   });
@@ -130,12 +132,18 @@ export function setupAuth(app: Express) {
   app.get(
     "/api/auth/google/callback",
     passport.authenticate("google", {
-      failureRedirect: "/auth-error", // You might want to create a page for this
+      failureRedirect: "/api/auth/cancelled",
     }),
     (req, res) => {
       res.redirect("/");
     }
   );
+
+  // They pressed Cancel at Google. The app returns them to the page they were on.
+  app.get("/api/auth/cancelled", (_req, res) => {
+    void countStep("signin_cancelled");
+    res.redirect("/?signin=cancelled");
+  });
 
   app.get("/api/logout", (req, res, next) => {
     req.logout((err) => {

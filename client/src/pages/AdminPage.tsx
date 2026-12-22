@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -1263,7 +1264,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => window.location.href = '/api/login'} className="w-full">
+            <Button onClick={() => signIn()} className="w-full">
               Sign In
             </Button>
           </CardContent>

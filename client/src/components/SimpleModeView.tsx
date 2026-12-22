@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { useState } from "react";
 import InlineText from "./InlineText";
 import { Button } from "@/components/ui/button";
@@ -44,8 +45,7 @@ export default function SimpleModeView({
       // Not signed in (or, once monetization is on, not Pro) — send them to
       // sign in rather than opening a chat that will just fail server-side.
       if (!isAuthenticated) {
-        sessionStorage.setItem('redirectAfterLogin', window.location.pathname);
-        window.location.href = "/api/login";
+        signIn();
       } else {
         window.location.href = "/pricing";
       }

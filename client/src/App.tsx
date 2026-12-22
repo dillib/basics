@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Switch, Route, useLocation } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { apiRequest, queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { signIn, takeQuizToSave, takeReturnPath } from "@/lib/signIn";
 import Header from "@/components/Header";
 import HomePage from "@/pages/HomePage";
 const TopicsPage = lazy(() => import("@/pages/TopicsPage"));
@@ -78,6 +80,7 @@ function Router() {
 function AppContent() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [location, setLocation] = useLocation();
+  const { toast } = useToast();
 
   // Scroll to top on route change
   useEffect(() => {
@@ -90,20 +93,29 @@ function AppContent() {
     if (location !== landing) consumeSnapshot();
   }, [location, landing]);
 
-  // Handle redirect after login
+  // Back from Google: return to the page they were on, and keep the score of a
+  // quiz they had just finished.
   useEffect(() => {
-    if (isAuthenticated && !isLoading) {
-      const redirectPath = sessionStorage.getItem('redirectAfterLogin');
-      if (redirectPath) {
-        sessionStorage.removeItem('redirectAfterLogin');
-        setLocation(redirectPath);
-      }
+    if (isLoading) return;
+    const cancelled = new URLSearchParams(window.location.search).get("signin") === "cancelled";
+    if (!isAuthenticated && !cancelled) return;
+    const path = takeReturnPath();
+    const quizId = takeQuizToSave();
+    if (path || cancelled) setLocation(path ?? "/", { replace: true });
+    if (!isAuthenticated) {
+      toast({ title: "You're not signed in", description: "No problem. You can keep learning without an account." });
+      return;
     }
-  }, [isAuthenticated, isLoading, setLocation]);
+    if (!quizId) return;
+    apiRequest("POST", `/api/quiz/${encodeURIComponent(quizId)}/claim`)
+      .then(() => {
+        for (const key of ["/api/learner/memory", "/api/user/progress"]) queryClient.invalidateQueries({ queryKey: [key] });
+        toast({ title: "Score saved", description: "In a week, your dashboard will have a quick question to check what stuck." });
+      })
+      .catch(() => toast({ title: "You're signed in, but that score didn't save", description: "Take the quiz again and it will be kept.", variant: "destructive" }));
+  }, [isAuthenticated, isLoading, setLocation, toast]);
 
-  const handleLogin = () => {
-    window.location.href = "/api/login";
-  };
+  const handleLogin = () => signIn();
 
   const handleLogout = () => {
     window.location.href = "/api/logout";

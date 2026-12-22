@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -317,7 +318,7 @@ export default function SupportPage() {
                     <div className="text-center py-8">
                       <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                       <p className="text-muted-foreground mb-4">Sign in to view your request history</p>
-                      <Button onClick={() => window.location.href = "/api/login"} data-testid="button-login-to-view">
+                      <Button onClick={() => signIn()} data-testid="button-login-to-view">
                         Sign In
                       </Button>
                     </div>

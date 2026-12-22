@@ -1,3 +1,4 @@
+import { signIn } from "@/lib/signIn";
 import { useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -220,7 +221,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
     },
     onError: (error: Error) => {
       if (error.message === "Please log in to purchase this topic") {
-        window.location.href = "/api/login";
+        signIn();
         return;
       }
       toast({
@@ -409,7 +410,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
 
   const handlePurchase = () => {
     if (!isAuthenticated) {
-      window.location.href = "/api/login";
+      signIn();
       return;
     }
     purchaseTopicMutation.mutate();
@@ -844,8 +845,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           // Store the current topic URL to redirect back after login
-                                          sessionStorage.setItem('redirectAfterLogin', window.location.pathname);
-                                          window.location.href = "/api/login";
+                                          signIn();
                                         }}
                                         data-testid="button-signin-unlock"
                                       >
@@ -904,6 +904,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                   <Quiz 
                     topicId={topic.id}
                     topicTitle={topic.title}
+                    offerAccount={topic.level !== "kid"}
                     onComplete={() => setShowQuiz(false)} 
                   />
                 ) : (
@@ -962,8 +963,7 @@ export default function TopicLearningPage({ topicId: slug }: TopicLearningPagePr
                       <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button 
                           onClick={() => {
-                            sessionStorage.setItem('redirectAfterLogin', window.location.pathname);
-                            window.location.href = "/api/login";
+                            signIn();
                           }}
                           data-testid="button-signin-quiz"
                         >

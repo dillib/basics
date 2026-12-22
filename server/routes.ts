@@ -44,6 +44,7 @@ import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
 import { accessFor, isOwnerEmail } from "./admin-access";
 import { adminListQuery } from "./admin-query";
+import { claimQuiz, countStep, signupSummary } from "./signup";
 import { merchSummary, saveMerchRequest } from "./merch";
 import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
@@ -128,6 +129,25 @@ async function scheduleReviews(userId: string, topicId: string, principleIds: st
       status: "pending",
     })),
   );
+}
+
+/** A finished quiz counts towards the learner's progress and starts their reviews. */
+async function recordQuizResult(userId: string, topicId: string, score: number): Promise<void> {
+  const current = await storage.getProgress(userId, topicId);
+  const principles = await storage.getPrinciplesByTopic(topicId);
+  await storage.upsertProgress({
+    userId,
+    topicId,
+    principlesCompleted: current?.principlesCompleted || principles.length,
+    totalPrinciples: principles.length,
+    quizzesTaken: (current?.quizzesTaken || 0) + 1,
+    bestScore: Math.max(score, current?.bestScore || 0),
+    completedAt: score >= config.quiz.passingScore ? new Date() : null,
+  });
+  // Completing a quiz means you've engaged with the whole topic -> add all its
+  // principles to your spaced-repetition queue (no-op for any already
+  // scheduled). This is what populates the "come back tomorrow" loop.
+  await scheduleReviews(userId, topicId, principles.map((p) => p.id));
 }
 
 const learnerId = (req: Request) => (req as AuthenticatedRequest).user.claims.sub;
@@ -899,26 +919,22 @@ export async function registerRoutes(
 
     await storage.updateQuiz(quizId, { score, completedAt: new Date() });
 
-    if (userId) {
-      const currentProgress = await storage.getProgress(userId, quiz.topicId);
-      const principles = await storage.getPrinciplesByTopic(quiz.topicId);
-
-      await storage.upsertProgress({
-        userId,
-        topicId: quiz.topicId,
-        principlesCompleted: currentProgress?.principlesCompleted || principles.length,
-        totalPrinciples: principles.length,
-        quizzesTaken: (currentProgress?.quizzesTaken || 0) + 1,
-        bestScore: Math.max(score, currentProgress?.bestScore || 0),
-        completedAt: score >= config.quiz.passingScore ? new Date() : null,
-      });
-
-      // Completing a quiz means you've engaged with the whole topic -> add all
-      // its principles to your spaced-repetition queue (no-op for any already
-      // scheduled). This is what populates the "come back tomorrow" loop.
-      await scheduleReviews(userId, quiz.topicId, principles.map(p => p.id));
-    }
+    if (userId) await recordQuizResult(userId, quiz.topicId, score);
+    else if (!quiz.completedAt) void countStep("quiz_finished");
     res.json({ score, correctCount, totalQuestions: questions.length });
+  });
+
+  // Keep the score of a quiz taken just before signing in.
+  app.post('/api/quiz/:quizId/claim', isAuthenticated, async (req: Request, res) => {
+    try {
+      const quiz = await claimQuiz(req.params.quizId, learnerId(req));
+      if (!quiz) throw Errors.notFound('Quiz');
+      await recordQuizResult(learnerId(req), quiz.topicId, quiz.score);
+      void countStep("score_saved");
+      res.json({ score: quiz.score });
+    } catch (error) {
+      return handleError(error, res, 'Quiz Claim');
+    }
   });
 
   // Save learning progress for a topic and schedule the completed principles
@@ -1556,8 +1572,8 @@ export async function registerRoutes(
   app.get('/api/admin/traffic', isAuthenticated, isAdmin, async (req: Request, res) => {
     try {
       const days = Math.min(90, Math.max(1, parseInt(String(req.query.days || "7"), 10) || 7));
-      const [traffic, intake, spend, testPrep] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days)]);
-      res.json({ ...traffic, intake, spend, testPrep });
+      const [traffic, intake, spend, testPrep, signup] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days), signupSummary(days)]);
+      res.json({ ...traffic, intake, spend, testPrep, signup });
     } catch (error) {
       return handleError(error, res, 'Admin Traffic');
     }
