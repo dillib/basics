@@ -8,13 +8,16 @@ import WorksheetGame from "@/components/WorksheetGame";
 import WorksheetProblems from "@/components/WorksheetProblems";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/not-found";
-import { useCards } from "@/lib/cards";
+import { growthOf, useCards } from "@/lib/cards";
 import { cn } from "@/lib/utils";
 import { RELATED_WORKSHEETS, WORKSHEET_BY_SLUG, relatedWorksheets, remake, type Worksheet } from "@shared/worksheets";
+import { GROW_QUESTIONS, growthNote, isReady } from "@shared/worksheets-data/grow";
+import { CREATURES } from "@shared/worksheets-data/cards";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 /**
- * /worksheets/:slug: one worksheet, to print or to play (#play). Same problems
+ * /worksheets/:slug: one worksheet, to print, to play (#play)
+ * or to help its creature grow (#grow). Same problems
  * and answers as the server snapshot and the Markdown copy
  * (shared/worksheets.ts) until the reader asks for new ones. Answers can be
  * typed and checked here (WorksheetProblems.tsx); the full key stays shut in a
@@ -46,9 +49,9 @@ function printAnswerKey() {
   window.print();
 }
 
-/** Whether the address ends in #play, kept in step with the back button. */
+/** Whether the address ends in #play or #grow, kept in step with the back button. */
 function usePlaying() {
-  const read = () => window.location.hash === "#play";
+  const read = () => (window.location.hash === "#play" ? "play" : window.location.hash === "#grow" ? "grow" : null);
   const [playing, setPlaying] = useState(read);
   const { slug } = useParams<{ slug: string }>();
   useEffect(() => {
@@ -58,7 +61,7 @@ function usePlaying() {
     window.addEventListener("popstate", sync);
     return () => { window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); };
   }, [slug]);
-  const stop = () => { window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); setPlaying(false); window.scrollTo(0, 0); };
+  const stop = () => { window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); setPlaying(null); window.scrollTo(0, 0); };
   return { playing, stop };
 }
 
@@ -92,13 +95,14 @@ export default function WorksheetPage() {
   if (playing) {
     return (
       <div className="min-h-screen">
-        <main className="container mx-auto px-4 py-8"><WorksheetGame key={slug} worksheet={base} exit={stop} /></main>
+        <main className="container mx-auto px-4 py-8"><WorksheetGame key={`${slug}-${playing}`} worksheet={base} exit={stop} grow={playing === "grow"} /></main>
       </div>
     );
   }
 
   const w = set === 1 ? base : remake(base, set - 1);
   const stars = cards[slug] ?? 0;
+  const growth = growthOf(slug), ready = !!growth && isReady(growth, Date.now());
   return (
     <div className="min-h-screen print:bg-white">
       <style>{PRINT_CSS}</style>
@@ -120,10 +124,10 @@ export default function WorksheetPage() {
               </div>
             </div>
             <aside className="no-print mt-8 flex shrink-0 items-center gap-4 sm:mt-0 sm:block sm:w-44" aria-label="Play this worksheet">
-              <BasicsCard worksheet={w} stars={stars} className="w-36 sm:w-full" />
+              <BasicsCard worksheet={w} stars={stars} form={growth?.form} note={growth ? growthNote(growth, Date.now()) : undefined} className="w-36 sm:w-full" />
               <div className="sm:mt-3">
-                <p className="mb-3 text-sm">{stars === 3 ? "Gold. Can you do it again?" : stars ? "Get all 10 right to turn it gold." : "Answer 10 questions. Get 7 right to win this card."}</p>
-                <Button variant="outline" className="h-11 w-full" asChild><a href="#play" onClick={() => window.scrollTo(0, 0)} data-testid="button-play">Play online</a></Button>
+                <p className="mb-3 text-sm">{ready ? `${CREATURES[slug].name} is ready to grow. Answer ${GROW_QUESTIONS} questions to help it.` : stars === 3 ? "Gold. Can you do it again?" : stars ? "Get all 10 right to turn it gold." : "Answer 10 questions. Get 7 right to win this card."}</p>
+                <Button variant="outline" className="h-11 w-full" asChild><a href={ready ? "#grow" : "#play"} onClick={() => window.scrollTo(0, 0)} data-testid={ready ? "button-grow" : "button-play"}>{ready ? "Help it grow" : "Play online"}</a></Button>
               </div>
             </aside>
           </div>

@@ -20,6 +20,8 @@ interface TrafficSummary {
   topLessons: { topicId: string; title: string; slug: string; total: number; bySource: Record<Source, number> }[];
   /** Steps from visitor to account (server/signup.ts). */
   signup?: Record<string, number>;
+  /** Worksheet creatures caught and grown (server/signup.ts). */
+  creatures?: Record<string, number>;
   /** Search intake outcomes (server/intake.ts, Jev). */
   intake?: Record<string, number>;
   /** AI spend ledger (server/ai-spend.ts). */
@@ -45,6 +47,12 @@ const SIGNUP_LABELS: [string, string][] = [
   ["signin_cancelled", "Cancelled at Google"],
   ["accounts", "New accounts"],
   ["score_saved", "Quiz scores saved after signing in"],
+];
+
+const CREATURE_LABELS: [string, string][] = [
+  ["creature_caught", "Caught a creature"],
+  ["grow_passed", "Came back and grew it"],
+  ["grow_missed", "Came back and needs another try"],
 ];
 
 const INTAKE_LABELS: [string, string][] = [
@@ -134,6 +142,25 @@ export default function AdminTraffic() {
                     <TableRow key={k}>
                       <TableCell>{label}</TableCell>
                       <TableCell className="text-right tabular-nums">{(data.signup?.[k] ?? 0).toLocaleString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-creatures">
+            <CardHeader>
+              <CardTitle>Worksheet creatures</CardTitle>
+              <CardDescription>Do children come back days later, and do they still remember? Kindergarten to grade 2, daily totals only.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableBody>
+                  {CREATURE_LABELS.map(([k, label]) => (
+                    <TableRow key={k}>
+                      <TableCell>{label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{(data.creatures?.[k] ?? 0).toLocaleString()}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -34,6 +34,7 @@ import { checkRequest } from "./safety";
 import { spendSummary } from "./ai-spend";
 import { moderationOf, isBlocked } from "./moderation";
 import { classifyVisit } from "./traffic";
+import { CREATURE_STEPS } from "@shared/worksheets-data/grow";
 import { createHash } from "crypto";
 import { restoreTopicVersion } from "./topic-content";
 import { selectHealCandidates } from "./self-heal";
@@ -44,7 +45,7 @@ import { buildTopicSlug } from "@shared/levels";
 import { config } from "./config";
 import { accessFor, isOwnerEmail } from "./admin-access";
 import { adminListQuery } from "./admin-query";
-import { claimQuiz, countStep, signupSummary } from "./signup";
+import { claimQuiz, countStep, creatureSummary, signupSummary } from "./signup";
 import { merchSummary, saveMerchRequest } from "./merch";
 import { merchRequestError } from "@shared/merch";
 import { registerTestPrepRoutes } from "./test-prep/routes";
@@ -924,6 +925,14 @@ export async function registerRoutes(
     res.json({ score, correctCount, totalQuestions: questions.length });
   });
 
+  // One more creature caught or grown: a daily total, nothing about who.
+  app.post('/api/worksheets/steps', viewLimiter, async (req: Request, res) => {
+    const step = CREATURE_STEPS.find((s) => s === req.body?.step);
+    if (!step) return res.status(400).json({ message: 'Unknown step' });
+    await countStep(step);
+    res.status(204).end();
+  });
+
   // Keep the score of a quiz taken just before signing in.
   app.post('/api/quiz/:quizId/claim', isAuthenticated, async (req: Request, res) => {
     try {
@@ -1572,8 +1581,8 @@ export async function registerRoutes(
   app.get('/api/admin/traffic', isAuthenticated, isAdmin, async (req: Request, res) => {
     try {
       const days = Math.min(90, Math.max(1, parseInt(String(req.query.days || "7"), 10) || 7));
-      const [traffic, intake, spend, testPrep, signup] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days), signupSummary(days)]);
-      res.json({ ...traffic, intake, spend, testPrep, signup });
+      const [traffic, intake, spend, testPrep, signup, creatures] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days), signupSummary(days), creatureSummary(days)]);
+      res.json({ ...traffic, intake, spend, testPrep, signup, creatures });
     } catch (error) {
       return handleError(error, res, 'Admin Traffic');
     }
