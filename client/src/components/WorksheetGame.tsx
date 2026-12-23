@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Check, Delete, X } from "lucide-react";
-import BasicsCard from "@/components/BasicsCard";
+import BasicsCard, { Creature } from "@/components/BasicsCard";
 import MathText from "@/components/MathText";
 import WorksheetArt from "@/components/WorksheetArt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useCards, winCard } from "@/lib/cards";
+import { growCard, growthOf, readyToGrow, useCards, winCard } from "@/lib/cards";
 import { cn } from "@/lib/utils";
 import { CREATURES } from "@shared/worksheets-data/cards";
+import { GROW_PASS, GROW_QUESTIONS, GROWN_FACTS, growthNote, type Form } from "@shared/worksheets-data/grow";
 import { ROUND, TYPE_LIKE, keysFor, makeRound, mark, starsFor, type PlayQuestion } from "@shared/worksheets-data/play";
 import { relatedWorksheets, remake, worksheetTopic, type Worksheet } from "@shared/worksheets";
 
 /**
  * A worksheet as a ten-question game. No timer and no account. The first try
  * counts for the score; a typed answer gets a hint and a second try. 7 right
- * wins the sheet's card.
+ * wins the sheet's card. `grow` is the short check, days later, that helps a
+ * creature grow (shared/worksheets-data/grow.ts).
  */
 type Result = { right: boolean; given: string };
 
@@ -31,15 +33,64 @@ function Keypad({ keys, onKey }: { keys: string[]; onKey: (k: string) => void })
   );
 }
 
-function Score({ results, at }: { results: Result[]; at: number }) {
+function Score({ results, at, of }: { results: Result[]; at: number; of: number }) {
   return (
-    <ol className="flex flex-1 gap-1" aria-label={`Question ${Math.min(at + 1, ROUND)} of ${ROUND}. ${results.filter((r) => r.right).length} right so far.`}>
-      {Array.from({ length: ROUND }, (_, i) => (
+    <ol className="flex flex-1 gap-1" aria-label={`Question ${Math.min(at + 1, of)} of ${of}. ${results.filter((r) => r.right).length} right so far.`}>
+      {Array.from({ length: of }, (_, i) => (
         <li key={i} aria-hidden className={cn("flex h-5 flex-1 items-center justify-center rounded-full", results[i] ? (results[i].right ? "bg-success text-success-foreground" : "bg-muted-foreground/40 text-background") : i === at ? "border-2 border-primary" : "bg-muted")}>
           {results[i] && (results[i].right ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />)}
         </li>
       ))}
     </ol>
+  );
+}
+
+function Missed({ qs, results }: { qs: PlayQuestion[]; results: Result[] }) {
+  const missed = qs.map((q, i) => ({ q, r: results[i] })).filter((x) => !x.r.right);
+  if (!missed.length) return null;
+  return (
+    <section className="mt-12 text-left">
+      <h2 className="text-xl font-semibold">Worth another look</h2>
+      <ul className="mt-3 divide-y rounded-card border border-card-border bg-card">
+        {missed.map(({ q, r }) => (
+          <li key={q.q} className="p-4">
+            <p><MathText>{q.q}</MathText></p>
+            <p className="mt-1 text-sm text-muted-foreground">You said <MathText>{r.given}</MathText>. The answer is <strong className="text-foreground"><MathText>{q.a}</MathText></strong>.</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The end of a growing check: the creature changes in front of you, or is ready again tomorrow. */
+function Grown({ w, qs, results }: { w: Worksheet; qs: PlayQuestion[]; results: Result[] }) {
+  const score = results.filter((r) => r.right).length;
+  const before = useRef<Form>(growthOf(w.slug)?.form ?? 1);
+  const [grew, setGrew] = useState<boolean | null>(null);
+  useCards();
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { const r = growCard(w.slug, score); if (r) setGrew(r.grew); title.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, []);
+  const { name } = CREATURES[w.slug], now = growthOf(w.slug);
+  const form = now?.form ?? 1;
+  return (
+    <div className="mx-auto max-w-lg text-center" data-testid="grow-finish">
+      <h1 ref={title} tabIndex={-1} className="font-display text-3xl outline-none sm:text-5xl">{grew ? form === 3 ? `${name} is fully grown!` : `${name} grew!` : "Nearly there"}</h1>
+      <p className="mt-3 text-lg" data-testid="text-grow-result">
+        {score} out of {qs.length}. {grew ? "You remembered, and that is what makes it grow." : `${GROW_PASS} right helps ${name} grow. It will be ready again tomorrow.`}
+      </p>
+      <div className="relative mx-auto mt-6 aspect-square w-60 rounded-card bg-paper p-4">
+        {grew && <div aria-hidden className="absolute inset-4 motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-75 motion-safe:fill-mode-forwards motion-safe:duration-700 motion-reduce:hidden"><Creature slug={w.slug} form={before.current} /></div>}
+        <div key={form} className={cn("h-full", grew && "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:fill-mode-both motion-safe:delay-500 motion-safe:duration-700")}><Creature slug={w.slug} form={form} /></div>
+      </div>
+      {grew && form > 1 && <p className="mx-auto mt-4 max-w-sm"><strong>{name} says:</strong> {GROWN_FACTS[w.slug][form - 2]}</p>}
+      {grew && now?.due != null && <p className="mt-2 text-sm text-muted-foreground">{growthNote(now, Date.now())}</p>}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Button className="h-11" asChild><Link href="/cards" onClick={() => window.scrollTo(0, 0)}>See all your cards</Link></Button>
+        <Button variant="outline" className="h-11" asChild><a href="#play" onClick={() => window.scrollTo(0, 0)} data-testid="button-practise">Practice this skill</a></Button>
+      </div>
+      <Missed qs={qs} results={results} />
+    </div>
   );
 }
 
@@ -49,9 +100,9 @@ function Finish({ w, qs, results, again, exit }: { w: Worksheet; qs: PlayQuestio
   const [news, setNews] = useState<"new" | "better" | "same">("same");
   const cards = useCards();
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (stars) setNews(winCard(w.slug, stars)); title.current?.focus(); }, []);
+  useEffect(() => { if (stars) setNews(winCard(w.slug, stars)); title.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, []);
   const best = cards[w.slug] ?? 0;
-  const missed = qs.map((q, i) => ({ q, r: results[i] })).filter((x) => !x.r.right);
+  const growth = growthOf(w.slug);
   const next = relatedWorksheets(w).filter((o) => o.group === w.group).find((o) => !cards[o.slug]) ?? relatedWorksheets(w)[0];
   const { name } = CREATURES[w.slug];
   const line = news === "new" ? `You won ${name}!` : news === "better" ? `${name} has ${stars} stars now.` : best ? `${name} is already yours.` : `${7 - score} more right wins this card.`;
@@ -59,25 +110,13 @@ function Finish({ w, qs, results, again, exit }: { w: Worksheet; qs: PlayQuestio
     <div className="mx-auto max-w-lg text-center" data-testid="game-finish">
       <h1 ref={title} tabIndex={-1} className="font-display text-3xl outline-none sm:text-5xl">{score} out of {ROUND}</h1>
       <p className="mt-3 text-lg" data-testid="text-card-result">{line}</p>
-      <BasicsCard worksheet={w} stars={best as 0 | 1 | 2 | 3} className="mx-auto mt-6 w-60 text-left motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:duration-300" />
+      <BasicsCard worksheet={w} stars={best as 0 | 1 | 2 | 3} form={growth?.form} note={growth ? growthNote(growth, Date.now()) : undefined} className="mx-auto mt-6 w-60 text-left motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:duration-300" />
       <p className="mt-4 text-sm text-muted-foreground">7 right wins the card. 9 adds a star, and all 10 turns it gold. Cards are saved on this device only.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Button className="h-11" onClick={again} data-testid="button-play-again">Play again with new questions</Button>
         <Button variant="outline" className="h-11" asChild><Link href="/cards" onClick={() => window.scrollTo(0, 0)}>See all your cards</Link></Button>
       </div>
-      {missed.length > 0 && (
-        <section className="mt-12 text-left">
-          <h2 className="text-xl font-semibold">Worth another look</h2>
-          <ul className="mt-3 divide-y rounded-card border border-card-border bg-card">
-            {missed.map(({ q, r }) => (
-              <li key={q.q} className="p-4">
-                <p><MathText>{q.q}</MathText></p>
-                <p className="mt-1 text-sm text-muted-foreground">You said <MathText>{r.given}</MathText>. The answer is <strong className="text-foreground"><MathText>{q.a}</MathText></strong>.</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Missed qs={qs} results={results} />
       <p className="mt-8 text-sm">
         <Link href={`/worksheets/${next.slug}#play`} onClick={() => window.scrollTo(0, 0)} className="font-medium text-primary underline underline-offset-4">Next: {worksheetTopic(next)}</Link>
         {" · "}<button type="button" onClick={exit} className="font-medium text-primary underline underline-offset-4">Back to the worksheet</button>
@@ -86,10 +125,12 @@ function Finish({ w, qs, results, again, exit }: { w: Worksheet; qs: PlayQuestio
   );
 }
 
-export default function WorksheetGame({ worksheet: w, exit }: { worksheet: Worksheet; exit: () => void }) {
+export default function WorksheetGame({ worksheet: w, exit, grow = false }: { worksheet: Worksheet; exit: () => void; grow?: boolean }) {
+  // Decided once: growing makes the creature "not ready" while this screen is still open.
+  const [growing] = useState(() => grow && readyToGrow(w.slug));
   // A new set each round, never the printed page's own numbers (version 0).
   const [version, setVersion] = useState(() => 1 + Math.floor(Math.random() * 1e6));
-  const qs = useMemo(() => makeRound(remake(w, version), version, () => remake(w, version + 1e6)), [w, version]);
+  const qs = useMemo(() => makeRound(remake(w, version), version, () => remake(w, version + 1e6), growing ? GROW_QUESTIONS : ROUND), [w, version, growing]);
   const keys = useMemo(() => keysFor(qs), [qs]);
   const [at, setAt] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -109,6 +150,7 @@ export default function WorksheetGame({ worksheet: w, exit }: { worksheet: Works
   }, [at, result, version]);
 
   const restart = () => { setVersion((v) => v + 1); setAt(0); setResults([]); setValue(""); setTries(0); setNote(""); window.scrollTo(0, 0); };
+  if (at >= qs.length && growing) return <Grown w={w} qs={qs} results={results} />;
   if (at >= qs.length) return <Finish key={version} w={w} qs={qs} results={results} again={restart} exit={exit} />;
 
   const answer = (given: string) => {
@@ -130,9 +172,15 @@ export default function WorksheetGame({ worksheet: w, exit }: { worksheet: Works
   return (
     <div className="mx-auto max-w-lg" data-testid="worksheet-game">
       <div className="flex items-center gap-4">
-        <Score results={results} at={at} />
+        <Score results={results} at={at} of={qs.length} />
         <Button variant="ghost" className="h-11" onClick={exit}>Stop</Button>
       </div>
+      {growing && at === 0 && (
+        <div className="mt-6 flex items-center justify-center gap-4">
+          <div className="h-20 w-20 shrink-0 rounded-control bg-paper p-1"><Creature slug={w.slug} form={growthOf(w.slug)?.form} /></div>
+          <p data-testid="text-grow-intro"><strong>{CREATURES[w.slug].name} is ready to grow!</strong><br />Get {GROW_PASS} of {GROW_QUESTIONS} right to help it.</p>
+        </div>
+      )}
       <div key={`${version}-${at}`} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
         {q.art && <div className="mt-8 flex justify-center [&_svg]:w-full [&_svg]:max-w-xs [&_svg]:max-h-60"><WorksheetArt art={q.art} /></div>}
         <h1 ref={title} tabIndex={-1} className="mt-8 text-balance text-center text-xl font-semibold outline-none" data-testid="text-question"><MathText>{q.q.replace(/ = \?$/, " =")}</MathText></h1>
@@ -175,7 +223,7 @@ export default function WorksheetGame({ worksheet: w, exit }: { worksheet: Works
             </p>
           )}
         </div>
-        {result && <div className="mt-4 text-center"><Button ref={next} className="h-12 px-8" onClick={go} data-testid="button-next">{at + 1 === qs.length ? "See your score" : "Next"}</Button></div>}
+        {result && <div className="mt-4 text-center"><Button ref={next} className="h-12 px-8" onClick={go} data-testid="button-next">{at + 1 < qs.length ? "Next" : growing ? "See what happens" : "See your score"}</Button></div>}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CREATURE_STEPS, type CreatureStep } from "@shared/worksheets-data/grow";
 
 /**
  * From visitor to account: the few steps worth counting, and keeping a quiz
@@ -20,7 +21,7 @@ const rows = async <T>(q: SQL): Promise<T[]> => (await (await import("./db")).db
 export const signinStep = (from: unknown): SignupStep => (from === "quiz" ? "signin_quiz" : "signin_other");
 
 /** Count one step. Counting is a bonus: it must never stop a sign-in or a quiz. */
-export async function countStep(step: SignupStep, now = new Date()): Promise<void> {
+export async function countStep(step: SignupStep | CreatureStep, now = new Date()): Promise<void> {
   try {
     await rows(sql`
       INSERT INTO signup_steps_daily (day, step, count) VALUES (${now.toISOString().slice(0, 10)}, ${step}, 1)
@@ -30,8 +31,16 @@ export async function countStep(step: SignupStep, now = new Date()): Promise<voi
   }
 }
 
+const sinceDay = (days: number, now: Date) => new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+
+/** Worksheet creatures caught and grown (shared/worksheets-data/grow.ts), in the same daily totals. */
+export async function creatureSummary(days: number, now = new Date()): Promise<Record<CreatureStep, number>> {
+  const steps = await rows<{ step: string; n: number }>(sql`SELECT step, SUM(count)::int AS n FROM signup_steps_daily WHERE day >= ${sinceDay(days, now)} GROUP BY step`);
+  return Object.fromEntries(CREATURE_STEPS.map((s) => [s, steps.find((x) => x.step === s)?.n ?? 0])) as Record<CreatureStep, number>;
+}
+
 export async function signupSummary(days: number, now = new Date()): Promise<SignupSummary> {
-  const since = new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const since = sinceDay(days, now);
   const [steps, [accounts]] = await Promise.all([
     rows<{ step: string; n: number }>(sql`SELECT step, SUM(count)::int AS n FROM signup_steps_daily WHERE day >= ${since} GROUP BY step`),
     rows<{ n: number }>(sql`SELECT COUNT(*)::int AS n FROM users WHERE created_at >= ${since}::date`),

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { WORKSHEETS, WORKSHEETS_HUB, WORKSHEET_GROUPS, worksheetTopic, type Worksheet } from "@shared/worksheets";
 import WorksheetArt from "@/components/WorksheetArt";
 import { StarRow } from "@/components/BasicsCard";
-import { useCards } from "@/lib/cards";
+import { readyToGrow, useCards } from "@/lib/cards";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 /** The first picture on a sheet, or its first short question. */
@@ -26,6 +26,7 @@ export default function WorksheetsPage() {
   useDocumentTitle(WORKSHEETS_HUB.title);
   const cards = useCards();
   const won = WORKSHEETS.filter((w) => cards[w.slug]).length;
+  const ready = WORKSHEETS.filter((w) => readyToGrow(w.slug)).length;
   return (
     <div className="min-h-screen">
       <PageHero compact eyebrow="Worksheets" title={WORKSHEETS_HUB.h1} subtitle={WORKSHEETS_HUB.intro}>
@@ -41,7 +42,7 @@ export default function WorksheetsPage() {
       <main className="container mx-auto max-w-5xl px-4 pb-16">
         <p className="mt-8 text-center">
           <Link href="/cards" onClick={() => window.scrollTo(0, 0)} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" data-testid="link-cards">
-            {won ? `Your cards: ${won} of ${WORKSHEETS.length}` : `See the ${WORKSHEETS.length} cards you can win`}
+            {ready ? `${ready} ${ready === 1 ? "creature is" : "creatures are"} ready to grow` : won ? `Your cards: ${won} of ${WORKSHEETS.length}` : `See the ${WORKSHEETS.length} cards you can win`}
           </Link>
         </p>
         {WORKSHEET_GROUPS.map((g) => (

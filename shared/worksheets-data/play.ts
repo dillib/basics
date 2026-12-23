@@ -127,16 +127,16 @@ export function toQuestion(r: R, p: WorksheetProblem, others: WorksheetProblem[]
   return wrong && { ...p, kind: "choice", choices: shuffle(r, [p.a, ...wrong]), right: p.a };
 }
 
-/** Ten questions from a sheet, easy to hard, with every section represented. `more` tops up short sheets. */
-export function makeRound(w: Worksheet, version: number, more: () => Worksheet): PlayQuestion[] {
+/** Ten questions (or `size`) from a sheet, easy to hard, with every section represented. `more` tops up short sheets. */
+export function makeRound(w: Worksheet, version: number, more: () => Worksheet, size = ROUND): PlayQuestion[] {
   const r = rng(`play-${w.slug}-${version}`);
   const read = (s: Worksheet) => s.parts.map((p) => shuffle(r, p.problems).map((x) => toQuestion(r, x, p.problems)).filter((x): x is PlayQuestion => !!x));
   const first = read(w), extra = read(more());
   const queues = first.map((xs, i) => [...xs, ...extra[i]]);
   const taken: PlayQuestion[][] = queues.map(() => []);
   const seen = new Set<string>();
-  for (let n = 0; n < ROUND && queues.some((q) => q.length);) {
-    for (let i = 0; i < queues.length && n < ROUND; i++) {
+  for (let n = 0; n < size && queues.some((q) => q.length);) {
+    for (let i = 0; i < queues.length && n < size; i++) {
       let next = queues[i].shift();
       while (next && seen.has(next.q)) next = queues[i].shift();
       if (next) { seen.add(next.q); taken[i].push(next); n++; }
