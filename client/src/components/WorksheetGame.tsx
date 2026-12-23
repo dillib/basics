@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useCards, winCard } from "@/lib/cards";
 import { cn } from "@/lib/utils";
 import { CREATURES } from "@shared/worksheets-data/cards";
-import { ROUND, keysFor, makeRound, mark, starsFor, type PlayQuestion } from "@shared/worksheets-data/play";
+import { ROUND, TYPE_LIKE, keysFor, makeRound, mark, starsFor, type PlayQuestion } from "@shared/worksheets-data/play";
 import { relatedWorksheets, remake, worksheetTopic, type Worksheet } from "@shared/worksheets";
 
 /**
@@ -18,7 +18,6 @@ import { relatedWorksheets, remake, worksheetTopic, type Worksheet } from "@shar
  * wins the sheet's card.
  */
 type Result = { right: boolean; given: string };
-const TELL: Record<string, string> = { time: "Type the time like 3:30", pair: "Type it like 2, 5", ratio: "Type it like 2:3", remainder: "Type it like 12 R 3", number: "Type your answer" };
 
 function Keypad({ keys, onKey }: { keys: string[]; onKey: (k: string) => void }) {
   return (
@@ -115,7 +114,7 @@ export default function WorksheetGame({ worksheet: w, exit }: { worksheet: Works
   const answer = (given: string) => {
     if (result) return;
     const m = mark(q, given);
-    if (m === "unreadable") return setNote(q.kind === "type" ? TELL[q.form] : "");
+    if (m === "unreadable") return setNote(q.kind === "type" ? TYPE_LIKE[q.form] : "");
     if (m === "simplify") return setNote("Right amount. Now write it in simplest form.");
     if (m === "wrong" && q.kind === "type" && tries === 0) {
       setTries(1);

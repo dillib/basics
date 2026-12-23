@@ -14,6 +14,9 @@ export type PlayQuestion = WorksheetProblem & (
   | { kind: "type"; form: "number" | "time" | "pair" | "ratio" | "remainder"; before: string; after: string }
 );
 
+/** What to say when a typed answer can't be read. */
+export const TYPE_LIKE = { time: "Type the time like 3:30", pair: "Type it like 2, 5", ratio: "Type it like 2:3", remainder: "Type it like 12 R 3", number: "Type a number" } as const;
+
 /** How many of the ten earns each star. One star wins the card. */
 export function starsFor(score: number): 0 | 1 | 2 | 3 {
   return score >= 10 ? 3 : score >= 9 ? 2 : score >= 7 ? 1 : 0;
