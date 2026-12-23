@@ -4,20 +4,21 @@ import { KeyRound, Printer, RefreshCw } from "lucide-react";
 import BasicsCard from "@/components/BasicsCard";
 import Footer from "@/components/Footer";
 import MathText from "@/components/MathText";
-import WorksheetArt from "@/components/WorksheetArt";
 import WorksheetGame from "@/components/WorksheetGame";
+import WorksheetProblems from "@/components/WorksheetProblems";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/not-found";
 import { useCards } from "@/lib/cards";
 import { cn } from "@/lib/utils";
-import { RELATED_WORKSHEETS, WORKSHEET_BY_SLUG, relatedWorksheets, remake, type Worksheet, type WorksheetPart, type WorksheetProblem } from "@shared/worksheets";
+import { RELATED_WORKSHEETS, WORKSHEET_BY_SLUG, relatedWorksheets, remake, type Worksheet } from "@shared/worksheets";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 /**
  * /worksheets/:slug: one worksheet, to print or to play (#play). Same problems
  * and answers as the server snapshot and the Markdown copy
- * (shared/worksheets.ts) until the reader asks for new ones. Prints the
- * problems first and the answer key on its own page.
+ * (shared/worksheets.ts) until the reader asks for new ones. Answers can be
+ * typed and checked here (WorksheetProblems.tsx); the full key stays shut in a
+ * section for grown-ups and prints on its own.
  */
 // The site header is a <header>; this page's own title block is a <div> so it still prints.
 const PRINT_CSS = `
@@ -30,9 +31,9 @@ const PRINT_CSS = `
   .ws-sheet.ws-early { zoom: 0.92; }
   .ws-problem { break-inside: avoid; }
   .ws-part > h3 { break-after: avoid; }
-  /* "Print answer key only": hide the sheet, keep the key on page one. */
+  /* "Print answer key": the key instead of the sheet. */
   html.print-answer-key .ws-sheet { display: none !important; }
-  html.print-answer-key .ws-key { break-before: auto !important; }
+  html.print-answer-key .ws-key { display: block !important; }
 }
 `;
 
@@ -61,31 +62,6 @@ function usePlaying() {
   return { playing, stop };
 }
 
-// Whole class names, so Tailwind finds them. Phones get fewer columns; paper always gets them all.
-const COLS: Record<WorksheetPart["cols"], string> = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 sm:grid-cols-2 print:grid-cols-2",
-  3: "grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 print:grid-cols-3",
-  4: "grid-cols-2 sm:grid-cols-4 print:grid-cols-4",
-};
-const ROOM = { none: "", line: "h-8 border-b border-muted-foreground/60 print:h-6 print:border-black/60", work: "h-12 border-b border-muted-foreground/60 print:h-9 print:border-black/60" };
-
-function Problem({ p, n, part }: { p: WorksheetProblem; n: number; part: WorksheetPart }) {
-  const words = p.prompt ?? p.q;
-  // Room to write is only needed where the question has no blank of its own.
-  const stacked = p.art?.kind === "stack" || p.art?.kind === "longdiv";
-  return (
-    <li className="ws-problem flex gap-2" value={n}>
-      <span className="w-6 shrink-0 text-right text-sm font-semibold text-muted-foreground print:text-black" aria-hidden>{n}.</span>
-      <div className="min-w-0 flex-1">
-        {p.art && <><WorksheetArt art={p.art} />{!words && <span className="sr-only">{p.q}</span>}</>}
-        {words && <p className={p.art ? "mt-1" : undefined}><MathText>{words}</MathText></p>}
-        {stacked ? <div className="h-10 print:h-8" aria-hidden /> : (part.room !== "none" || !words) && <div className={cn("mt-1 max-w-md", ROOM[part.room === "none" ? "line" : part.room])} aria-hidden />}
-      </div>
-    </li>
-  );
-}
-
 function Answers({ w }: { w: Worksheet }) {
   let n = 0;
   const long = w.problems.some((p) => p.a.length > 26);
@@ -109,7 +85,8 @@ export default function WorksheetPage() {
   const { playing, stop } = usePlaying();
   const cards = useCards();
   const [set, setSet] = useState(1);
-  useEffect(() => setSet(1), [slug]);
+  const [keyShown, setKeyShown] = useState(false);
+  useEffect(() => { setSet(1); setKeyShown(false); }, [slug]);
   useDocumentTitle(base?.title);
   if (!base) return <NotFound />;
   if (playing) {
@@ -122,7 +99,6 @@ export default function WorksheetPage() {
 
   const w = set === 1 ? base : remake(base, set - 1);
   const stars = cards[slug] ?? 0;
-  let n = 0;
   return (
     <div className="min-h-screen print:bg-white">
       <style>{PRINT_CSS}</style>
@@ -139,9 +115,8 @@ export default function WorksheetPage() {
               <p className="mt-2 hidden justify-between text-sm print:flex"><span>Name: ______________________________</span><span>Date: ______________</span><span>Score: ______ / {w.problems.length}</span></p>
               <p className="no-print mt-4 text-lg">{w.shortAnswer}</p>
               <div className="no-print mt-6 flex flex-wrap gap-3">
-                <Button className="h-11" onClick={() => window.print()} data-testid="button-print-worksheet"><Printer className="mr-2 h-4 w-4" /> Print or save as PDF</Button>
-                <Button variant="outline" className="h-11" onClick={printAnswerKey} data-testid="button-print-answer-key"><KeyRound className="mr-2 h-4 w-4" /> Answer key only</Button>
-                <Button variant="outline" className="h-11" onClick={() => setSet(set + 1)} data-testid="button-new-problems"><RefreshCw className="mr-2 h-4 w-4" /> New problems</Button>
+                <Button variant="outline" className="h-11" onClick={() => window.print()} data-testid="button-print-worksheet"><Printer className="mr-2 h-4 w-4" /> Print or save as PDF</Button>
+                <Button variant="outline" className="h-11" onClick={() => { setSet(set + 1); setKeyShown(false); }} data-testid="button-new-problems"><RefreshCw className="mr-2 h-4 w-4" /> New problems</Button>
               </div>
             </div>
             <aside className="no-print mt-8 flex shrink-0 items-center gap-4 sm:mt-0 sm:block sm:w-44" aria-label="Play this worksheet">
@@ -168,25 +143,23 @@ export default function WorksheetPage() {
             </div>
           </section>
 
-          <h2 className="no-print mt-12 text-xl font-semibold">Problems</h2>
-          {w.parts.map((s) => (
-            <section key={s.title} className="ws-part mt-6 print:mt-3">
-              <h3 className="mb-4 font-semibold print:mb-2">{s.title}</h3>
-              <ol className={cn("grid gap-x-6 gap-y-6 print:gap-x-4 print:gap-y-2", COLS[s.cols])}>
-                {s.problems.map((p) => <Problem key={p.q} p={p} n={++n} part={s} />)}
-              </ol>
-            </section>
-          ))}
+          <div className="no-print mt-12"><h2 className="text-xl font-semibold">Problems</h2><p className="mt-1 text-muted-foreground">Type your answers here and check them, or print the page.</p></div>
+          <WorksheetProblems key={`${slug}-${set}`} worksheet={w} />
           <p className="mt-4 hidden text-xs print:block">Free from BasicsTutor · basicstutor.com/worksheets/{w.slug} · Play it online and win a card</p>
         </div>
 
-        {/* On screen: tap to reveal. In print: always on its own page (a
-            closed <details> wouldn't print). */}
-        <details className="no-print mt-12 rounded-card border border-card-border bg-card p-4 sm:p-6">
-          <summary className="cursor-pointer text-xl font-semibold">Answer key</summary>
-          <div className="mt-4"><Answers w={w} /></div>
+        {/* Kept shut and out of the way, so it doesn't spoil the sheet. */}
+        <details className="no-print mt-12 rounded-card border border-card-border bg-card p-4 sm:p-6" onToggle={(e) => { if (!e.currentTarget.open) setKeyShown(false); }}>
+          <summary className="cursor-pointer py-3 font-semibold" data-testid="summary-grown-ups">For parents and teachers</summary>
+          <p className="mt-2 text-muted-foreground">The full answer key is here. Learners can check their own work above without it.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button variant="outline" className="h-11" onClick={printAnswerKey} data-testid="button-print-answer-key"><KeyRound className="mr-2 h-4 w-4" /> Print answer key</Button>
+            {!keyShown && <Button variant="outline" className="h-11" onClick={() => setKeyShown(true)} data-testid="button-show-answer-key">Show answer key</Button>}
+          </div>
+          {keyShown && <div className="mt-6" data-testid="answer-key"><Answers w={w} /></div>}
         </details>
-        <section className="ws-key hidden print:block print:break-before-page" aria-hidden>
+        {/* Printed only by "Print answer key". */}
+        <section className="ws-key hidden" aria-hidden>
           <h2 className="mb-3 text-xl font-semibold">Answer key: {w.h1}{set > 1 && ` (set ${set})`}</h2>
           <Answers w={w} />
         </section>
