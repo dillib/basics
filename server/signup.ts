@@ -20,8 +20,8 @@ const rows = async <T>(q: SQL): Promise<T[]> => (await (await import("./db")).db
 
 export const signinStep = (from: unknown): SignupStep => (from === "quiz" ? "signin_quiz" : "signin_other");
 
-/** Count one step. Counting is a bonus: it must never stop a sign-in or a quiz. */
-export async function countStep(step: SignupStep | CreatureStep, now = new Date()): Promise<void> {
+/** Count one step (a SignupStep, a CreatureStep or a visit, server/visits.ts). Counting is a bonus: it must never stop a sign-in or a quiz. */
+export async function countStep(step: string, now = new Date()): Promise<void> {
   try {
     await rows(sql`
       INSERT INTO signup_steps_daily (day, step, count) VALUES (${now.toISOString().slice(0, 10)}, ${step}, 1)

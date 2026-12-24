@@ -497,7 +497,7 @@ export function buildWorksheetMeta(w: Worksheet, baseUrl: string): PageMeta {
     title: w.title,
     description: w.description,
     url,
-    image: `${baseUrl}${DEFAULT_IMAGE}`,
+    image: `${baseUrl}/pins/og/${w.slug}.jpg`,
     type: "article",
     jsonLd: {
       "@context": "https://schema.org",
@@ -508,6 +508,7 @@ export function buildWorksheetMeta(w: Worksheet, baseUrl: string): PageMeta {
           name: w.h1,
           description: w.description,
           url,
+          image: `${baseUrl}/pins/${w.slug}.jpg`,
           inLanguage: "en",
           isAccessibleForFree: true,
           learningResourceType: "Worksheet",

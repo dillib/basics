@@ -32,6 +32,7 @@ The first targets are starting guesses, because we had no baseline when they wer
 
 - `GOALS_AGENT=off` stops the goals agent. `GOALS_MAX_REWRITES` caps rewrites per night.
 - `LEARNER_MEMORY=off` stops one-week checks and learner memory.
+- `PINTEREST_FEED=off` stops new worksheets reaching Pinterest (`server/pins.ts`). It uses no AI.
 - All agents stop at the daily AI budget (`AI_DAILY_BUDGET_USD`).
 
 ## Next, in order

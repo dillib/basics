@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { stopCountingThisBrowser } from "@/lib/attribution";
 
 // Admin > Traffic: where lesson reads come from. The point is to find the one
 // distribution channel that works and double down on it.
@@ -22,6 +23,8 @@ interface TrafficSummary {
   signup?: Record<string, number>;
   /** Worksheet creatures caught and grown (server/signup.ts). */
   creatures?: Record<string, number>;
+  /** Visits to any page, by channel (server/visits.ts). */
+  visits?: { newVisitors: number; cameBack: number; byChannel: { channel: Source | "pinterest"; visits: number; worksheets: number }[] };
   /** Search intake outcomes (server/intake.ts, Jev). */
   intake?: Record<string, number>;
   /** AI spend ledger (server/ai-spend.ts). */
@@ -82,6 +85,8 @@ export default function AdminTraffic() {
   const [days, setDays] = useState(7);
   const { data, isLoading } = useQuery<TrafficSummary>({ queryKey: [`/api/admin/traffic?days=${days}`] });
 
+  useEffect(stopCountingThisBrowser, []);
+
   const external = data ? data.total - data.bySource.internal : 0;
   const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
@@ -99,9 +104,38 @@ export default function AdminTraffic() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
+          <Card data-testid="card-visits">
+            <CardHeader>
+              <CardTitle>Visitors</CardTitle>
+              <CardDescription>
+                <strong>{(data.visits?.newVisitors ?? 0).toLocaleString()}</strong> new visitors and <strong>{(data.visits?.cameBack ?? 0).toLocaleString()}</strong> who came back on another day. Counted per browser, on every page. Any browser that has opened this Admin page is left out.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Came from</TableHead>
+                    <TableHead className="text-right">Visits</TableHead>
+                    <TableHead className="text-right">Started on a worksheet</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(data.visits?.byChannel ?? []).map((c) => (
+                    <TableRow key={c.channel}>
+                      <TableCell>{c.channel === "pinterest" ? "Pinterest" : c.channel === "social" ? "Other social" : LABEL[c.channel]}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.visits.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.worksheets.toLocaleString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
-              <CardTitle>Where readers come from</CardTitle>
+              <CardTitle>Where lesson readers come from</CardTitle>
               <CardDescription>
                 {data.total.toLocaleString()} lesson reads · {external.toLocaleString()} arrived from outside the site.
                 Percentages are of those outside arrivals; lesson-to-lesson clicks are shown separately.

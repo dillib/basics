@@ -16,7 +16,7 @@ const RULES: [TrafficSource, RegExp][] = [
   ["classroom", /(^|\.)(classroom\.google\.com|instructure\.com|canvas\.[a-z.]+|schoology\.com|moodle[a-z0-9.-]*|blackboard\.com|edmodo\.com|seesaw\.me|clever\.com|brightspace\.com|d2l\.com|teams\.microsoft\.com)$/],
   ["email", /(^|\.)(mail\.google\.com|outlook\.live\.com|outlook\.office\.com|outlook\.office365\.com|mail\.yahoo\.com|mail\.proton\.me|mail\.aol\.com|icloud\.com)$/],
   ["search", /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|yahoo\.[a-z.]+|ecosia\.org|search\.brave\.com|baidu\.com|yandex\.[a-z.]+|startpage\.com|qwant\.com|naver\.com|seznam\.cz|sogou\.com)$/],
-  ["social", /(^|\.)(facebook\.com|fb\.com|t\.co|twitter\.com|x\.com|linkedin\.com|lnkd\.in|reddit\.com|youtube\.com|youtu\.be|instagram\.com|pinterest\.[a-z.]+|tiktok\.com|threads\.net|whatsapp\.com|wa\.me|telegram\.org|t\.me|discord\.com|discord\.gg|news\.ycombinator\.com|quora\.com|medium\.com|substack\.com|bsky\.app|mastodon\.social)$/],
+  ["social", /(^|\.)(facebook\.com|fb\.com|t\.co|twitter\.com|x\.com|linkedin\.com|lnkd\.in|reddit\.com|youtube\.com|youtu\.be|instagram\.com|pinterest\.[a-z.]+|pin\.it|tiktok\.com|threads\.net|whatsapp\.com|wa\.me|telegram\.org|t\.me|discord\.com|discord\.gg|news\.ycombinator\.com|quora\.com|medium\.com|substack\.com|bsky\.app|mastodon\.social)$/],
 ];
 
 export interface VisitSignal {
