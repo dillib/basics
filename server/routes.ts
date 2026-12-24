@@ -34,6 +34,8 @@ import { checkRequest } from "./safety";
 import { spendSummary } from "./ai-spend";
 import { moderationOf, isBlocked } from "./moderation";
 import { classifyVisit } from "./traffic";
+import { countVisit, visitSummary } from "./visits";
+import { buildPinFeed } from "./pins";
 import { CREATURE_STEPS } from "@shared/worksheets-data/grow";
 import { createHash } from "crypto";
 import { restoreTopicVersion } from "./topic-content";
@@ -445,6 +447,12 @@ export async function registerRoutes(
       console.error('[Sitemap] Error:', error);
       res.status(500).send('Failed to build sitemap');
     }
+  });
+
+  // One more worksheet a day, for Pinterest to pin (server/pins.ts).
+  app.get('/feeds/worksheets.xml', (req, res) => {
+    res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'public, max-age=3600');
+    res.type('application/rss+xml').send(buildPinFeed(publicBaseUrl(req)));
   });
 
   // Per-topic Open Graph share image (1200x630 PNG). Referenced by the
@@ -923,6 +931,18 @@ export async function registerRoutes(
     if (userId) await recordQuizResult(userId, quiz.topicId, score);
     else if (!quiz.completedAt) void countStep("quiz_finished");
     res.json({ score, correctCount, totalQuestions: questions.length });
+  });
+
+  // One visit to the site, by channel: daily totals, nothing about who (server/visits.ts).
+  app.post('/api/visits', viewLimiter, async (req: Request, res) => {
+    const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 500) : undefined);
+    const b = req.body ?? {};
+    await countVisit({
+      referrer: text(b.referrer), utmSource: text(b.utmSource), utmMedium: text(b.utmMedium),
+      worksheet: b.worksheet === true,
+      visitor: b.visitor === 'new' || b.visitor === 'back' ? b.visitor : undefined,
+    }, [req.hostname, 'basicstutor.com']);
+    res.status(204).end();
   });
 
   // One more creature caught or grown: a daily total, nothing about who.
@@ -1581,8 +1601,8 @@ export async function registerRoutes(
   app.get('/api/admin/traffic', isAuthenticated, isAdmin, async (req: Request, res) => {
     try {
       const days = Math.min(90, Math.max(1, parseInt(String(req.query.days || "7"), 10) || 7));
-      const [traffic, intake, spend, testPrep, signup, creatures] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days), signupSummary(days), creatureSummary(days)]);
-      res.json({ ...traffic, intake, spend, testPrep, signup, creatures });
+      const [traffic, intake, spend, testPrep, signup, creatures, visits] = await Promise.all([storage.getTrafficSummary(days), storage.getIntakeSummary(days), spendSummary(days), testPrepSummary(days), signupSummary(days), creatureSummary(days), visitSummary(days)]);
+      res.json({ ...traffic, intake, spend, testPrep, signup, creatures, visits });
     } catch (error) {
       return handleError(error, res, 'Admin Traffic');
     }

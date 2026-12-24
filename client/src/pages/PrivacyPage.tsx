@@ -149,6 +149,9 @@ export default function PrivacyPage() {
                   <li><strong>Analytics cookies:</strong> Help us understand how you use the Service</li>
                 </ul>
                 <p className="text-muted-foreground mt-4">
+                  We also keep daily visit totals, such as how many visits came from a search engine. To tell a new visit from a return one, your browser remembers the date of your first visit. That date stays in your browser and is never sent to us.
+                </p>
+                <p className="text-muted-foreground mt-4">
                   You can control cookies through your browser settings. Disabling essential cookies may affect your ability to use the Service.
                 </p>
               </section>

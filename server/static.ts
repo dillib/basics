@@ -54,6 +54,8 @@ export function serveStatic(app: Express) {
     index: false,
     setHeaders: (res, filePath) => {
       if (filePath.includes(`${path.sep}assets${path.sep}`)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      // Worksheet share pictures keep their name when remade, so a day only.
+      else if (filePath.includes(`${path.sep}pins${path.sep}`)) res.setHeader("Cache-Control", "public, max-age=86400");
     },
   }));
 
