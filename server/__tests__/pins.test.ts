@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { WORKSHEETS } from "@shared/worksheets";
-import { PIN_ORDER, PIN_START, buildPinFeed, releasedPins } from "../pins";
+import { FIRST_PIN_DATE, PIN_ORDER, PIN_START, buildPinFeed, releasedPins } from "../pins";
 import { visitSteps } from "../visits";
 import { visitorKind } from "../../client/src/lib/attribution";
 
@@ -17,10 +17,21 @@ describe("the Pinterest feed", () => {
   });
 
   it("adds one a day, newest first, and stops when all are out", () => {
-    expect(releasedPins(at(0, 13), {})).toHaveLength(0);
     expect(releasedPins(at(0), {}).map((p) => p.worksheet.slug)).toEqual([PIN_ORDER[0]]);
     expect(releasedPins(at(2), {}).map((p) => p.worksheet.slug)).toEqual([PIN_ORDER[2], PIN_ORDER[1], PIN_ORDER[0]]);
     expect(releasedPins(at(999), {})).toHaveLength(WORKSHEETS.length);
+  });
+
+  it("releases only the first worksheet early and leaves the other dates alone", () => {
+    expect(releasedPins(new Date(`${FIRST_PIN_DATE}T13:59:00Z`), {})).toHaveLength(0);
+    // Dec 25 in the evening, New York (already Dec 26 in UTC), until the second one on Dec 29.
+    for (const now of ["2026-12-25T14:00:00Z", "2026-12-26T01:00:00Z", "2026-12-28T15:00:00Z", "2026-12-29T13:59:00Z"]) {
+      expect(releasedPins(new Date(now), {}).map((p) => p.worksheet.slug), now).toEqual([PIN_ORDER[0]]);
+    }
+    const dates = releasedPins(at(999), {}).reverse().map((p) => p.date.toISOString());
+    expect(dates[0]).toBe("2026-12-25T14:00:00.000Z");
+    expect(dates[1]).toBe("2026-12-29T14:00:00.000Z");
+    expect(dates.slice(1)).toEqual(PIN_ORDER.slice(1).map((_, i) => at(i + 1, 14).toISOString()));
   });
 
   it("links to the worksheet with a Pinterest tag, and is empty when switched off", () => {
