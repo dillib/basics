@@ -11,8 +11,10 @@ import { WORKSHEET_BY_SLUG, type Worksheet } from "@shared/worksheets";
  * new is pinned; Pins already published stay on Pinterest).
  */
 
-/** The day the first worksheet is released, at PIN_HOUR_UTC. */
+/** Day 0 of the schedule: worksheet i is released i days later, at PIN_HOUR_UTC. */
 export const PIN_START = "2026-12-28";
+/** The first worksheet went out early, on its own; the others keep their dates from PIN_START. */
+export const FIRST_PIN_DATE = "2026-12-25";
 const PIN_HOUR_UTC = 14; // morning in the US
 const DAY = 86_400_000;
 
@@ -78,7 +80,7 @@ export const PIN_ORDER = [
   "grade-4-angles",
 ];
 
-const pinDate = (i: number) => new Date(Date.parse(`${PIN_START}T00:00:00Z`) + PIN_HOUR_UTC * 3_600_000 + i * DAY);
+const pinDate = (i: number) => new Date(Date.parse(`${i === 0 ? FIRST_PIN_DATE : PIN_START}T00:00:00Z`) + PIN_HOUR_UTC * 3_600_000 + i * DAY);
 
 /** Worksheets released so far, newest first. */
 export function releasedPins(now = new Date(), env: NodeJS.ProcessEnv = process.env): { worksheet: Worksheet; date: Date }[] {
